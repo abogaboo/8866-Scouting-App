@@ -36,14 +36,19 @@ fun AppNavGraph(
                 configStore = configStore
             )
 
+
             HomeScreen(
-                viewModel = homeViewModel,
-                onScoutMatch = { matchId, teamNumber ->
-                    navController.navigate(
-                        "${AppRoutes.SCOUT}/$matchId/$teamNumber"
-                    )
-                }
+                competition = config.competition,
+                onChangeCompetition = { newComp ->
+                    viewModel.updateCompetition(newComp)
+                },
+                onScoutNextMatch = { /* navigate to scout */ },
+                onScoutManually = { /* manual screen */ },
+                onViewSchedule = { /* schedule screen */ },
+                onNavigateToData = { navController.navigate(AppRoutes.DATA) },
+                onNavigateToRoster = { /* roster screen */ }
             )
+
         }
 
         /* ---------------- SCOUT ---------------- */

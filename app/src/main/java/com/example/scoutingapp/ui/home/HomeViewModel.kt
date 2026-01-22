@@ -1,33 +1,34 @@
+
 package com.example.scoutingapp.ui.home
 
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.scoutingapp.data.config.Competition
 import com.example.scoutingapp.data.config.DeviceConfig
 import com.example.scoutingapp.data.config.DeviceConfigStore
-import com.example.scoutingapp.data.config.ScoutPosition
-import com.example.scoutingapp.domain.TableResolver
-import kotlin.text.get
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 class HomeViewModel(
-    private val supabase: SupabaseClient,
     private val configStore: DeviceConfigStore
 ) : ViewModel() {
 
-    suspend fun getNextMatch(config: DeviceConfig): QualMatch? {
-        val qualsTable = TableResolver.quals(config.competition)
-        val dataTable = TableResolver.data(config.competition, config.scoutPosition)
+    val deviceConfig: StateFlow<DeviceConfig> =
+        configStore.configFlow.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = DeviceConfig(
+                competition = Competition.DALTON,
+                scoutPosition = ScoutPosition.RED_1,
+                scoutName = ""
+            )
+        )
 
-        val assigned = supabase.from(qualsTable)
-            .select()
-            .eq("${columnForPosition(config.scoutPosition)}_scout", config.scoutName)
-            .order("match_id")
-
-        val completed = supabase.from(dataTable)
-            .select("match_id")
-
-        val completedIds = completed.map { it["match_id"] as Int }.toSet()
-
-        return assigned.firstOrNull { it["match_id"] as Int !in completedIds }
+    fun changeCompetition(newComp: Competition) {
+        viewModelScope.launch {
+            configStore.updateCompetition(newComp)
+        }
     }
-
-    private fun columnForPosition(pos: ScoutPosition) =
-        pos.name.lowercase().replace("_", "")
 }

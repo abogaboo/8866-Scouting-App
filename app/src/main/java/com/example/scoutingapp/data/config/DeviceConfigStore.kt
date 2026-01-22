@@ -1,30 +1,50 @@
+
 package com.example.scoutingapp.data.config
 
-import kotlin.text.get
+import android.content.Context
+import androidx.datastore.preferences.core.*
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 
-class DeviceConfigStore(context: Context) {
+private val Context.dataStore by preferencesDataStore("device_config")
 
-    private val dataStore = context.createDataStore("device_config")
+class DeviceConfigStore(private val context: Context) {
 
     private object Keys {
-        val COMP = stringPreferencesKey("competition")
-        val POS = stringPreferencesKey("scout_position")
-        val NAME = stringPreferencesKey("scout_name")
+        val COMPETITION = stringPreferencesKey("competition")
+        val POSITION = stringPreferencesKey("scout_position")
+        val SCOUT_NAME = stringPreferencesKey("scout_name")
     }
 
-    suspend fun save(config: DeviceConfig) {
-        dataStore.edit {
-            it[Keys.COMP] = config.competition.name
-            it[Keys.POS] = config.scoutPosition.name
-            it[Keys.NAME] = config.scoutName
+    val configFlow: Flow<DeviceConfig> =
+        context.dataStore.data.map { prefs ->
+            DeviceConfig(
+                competition = Competition.valueOf(
+                    prefs[Keys.COMPETITION] ?: Competition.DALTON.name
+                ),
+                scoutPosition = ScoutPosition.valueOf(
+                    prefs[Keys.POSITION] ?: ScoutPosition.RED_1.name
+                ),
+                scoutName = prefs[Keys.SCOUT_NAME] ?: ""
+            )
+        }
+
+    suspend fun updateCompetition(comp: Competition) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.COMPETITION] = comp.name
         }
     }
 
-    val configFlow: Flow<DeviceConfig> = dataStore.data.map {
-        DeviceConfig(
-            competition = Competition.valueOf(it[Keys.COMP] ?: "DALTON"),
-            scoutPosition = ScoutPosition.valueOf(it[Keys.POS] ?: "RED_1"),
-            scoutName = it[Keys.NAME] ?: ""
-        )
+    suspend fun updateScoutName(name: String) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.SCOUT_NAME] = name
+        }
+    }
+
+    suspend fun updateScoutPosition(position: ScoutPosition) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.POSITION] = position.name
+        }
     }
 }
