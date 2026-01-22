@@ -18,7 +18,7 @@ import kotlinx.coroutines.launch
 
 
 @Composable
-private fun HomeScreen(
+fun HomeScreen(
     viewModel: HomeViewModel,
     onScoutNextMatch: () -> Unit,
     onScoutManually: () -> Unit,
@@ -45,7 +45,7 @@ private fun HomeScreen(
 
 
 @Composable
-fun HomeScreenContent(
+private fun HomeScreenContent(
     competition: Competition,
     onChangeCompetition: (Competition) -> Unit,
     onScoutNextMatch: () -> Unit,

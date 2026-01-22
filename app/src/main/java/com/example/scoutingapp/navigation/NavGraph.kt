@@ -78,10 +78,25 @@ fun AppNavGraph(
             )
         }
 
-        /* ---------------- ADMIN (future) ---------------- */
-        composable(AppRoutes.ADMIN) {
-            // AdminConfigScreen(navController)
+
+        composable(AppRoutes.ROSTER) {
+            val context = LocalContext.current
+            val configStore = remember { DeviceConfigStore(context) }
+            val supabase = SupabaseClientProvider.client
+
+            val vm = remember {
+                RosterViewModel(
+                    supabase = supabase,
+                    configStore = configStore
+                )
+            }
+
+            RosterScreen(
+                viewModel = vm,
+                onBack = { navController.popBackStack() }
+            )
         }
+
 
         /* ---------------- DATA (future) ---------------- */
         composable(AppRoutes.DATA) {

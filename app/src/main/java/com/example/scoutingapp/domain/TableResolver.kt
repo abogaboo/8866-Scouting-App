@@ -17,4 +17,8 @@ object TableResolver {
             ScoutPosition.BLUE_2 -> "${competition.key}_blue2_data"
             ScoutPosition.BLUE_3 -> "${competition.key}_blue3_data"
         }
+
+    fun roster(competition: Competition): String =
+        "${competition.key}_roster"
+
 }
