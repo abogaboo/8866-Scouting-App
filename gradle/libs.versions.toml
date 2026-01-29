@@ -2,7 +2,7 @@
 # gradle/libs.versions.toml
 
 [versions]
-agp = "8.13.2"
+agp = "9.0.0"
 composeBomVersion = "2024.12.00"
 kotlin = "2.3.0"
 coreKtx = "1.17.0"

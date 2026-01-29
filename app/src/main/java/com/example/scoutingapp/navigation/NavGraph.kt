@@ -40,14 +40,18 @@ fun AppNavGraph(
             HomeScreen(
                 competition = config.competition,
                 onChangeCompetition = { newComp ->
-                    viewModel.updateCompetition(newComp)
+                    HomeViewModel.updateCompetition(newComp)
                 },
                 onScoutNextMatch = { /* navigate to scout */ },
                 onScoutManually = { /* manual screen */ },
                 onViewSchedule = { /* schedule screen */ },
                 onNavigateToData = { navController.navigate(AppRoutes.DATA) },
-                onNavigateToRoster = { /* roster screen */ }
-            )
+
+                onNavigateToRoster = {
+                    navController.navigate(AppRoutes.ROSTER)
+                },
+
+                )
 
         }
 
