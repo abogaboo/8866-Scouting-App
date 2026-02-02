@@ -1,4 +1,3 @@
-
 package com.example.scoutingapp.ui.home
 
 import androidx.lifecycle.ViewModel
@@ -6,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.scoutingapp.data.config.Competition
 import com.example.scoutingapp.data.config.DeviceConfig
 import com.example.scoutingapp.data.config.DeviceConfigStore
+import com.example.scoutingapp.data.config.ScoutPosition
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn

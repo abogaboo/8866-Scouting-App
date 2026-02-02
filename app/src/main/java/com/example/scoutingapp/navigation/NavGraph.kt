@@ -1,8 +1,9 @@
-
 package com.example.scoutingapp.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.*
 import androidx.navigation.navArgument
@@ -12,6 +13,8 @@ import com.example.scoutingapp.ui.home.HomeScreen
 import com.example.scoutingapp.ui.scout.ScoutScreen
 import com.example.scoutingapp.ui.home.HomeViewModel
 import com.example.scoutingapp.ui.scout.ScoutViewModel
+import com.example.scoutingapp.ui.roster.RosterViewModel
+import com.example.scoutingapp.ui.roster.RosterScreen
 
 @Composable
 fun AppNavGraph(
@@ -20,8 +23,8 @@ fun AppNavGraph(
     val navController = rememberNavController()
     val context = LocalContext.current
 
-    val configStore = DeviceConfigStore(context)
-    val supabase = SupabaseClientProvider.client
+    val configStore = remember { DeviceConfigStore(context) }
+    val supabase = SupabaseClientProvider.supabase
 
     NavHost(
         navController = navController,
@@ -30,29 +33,16 @@ fun AppNavGraph(
 
         /* ---------------- HOME ---------------- */
         composable(AppRoutes.HOME) {
-
-            val homeViewModel = HomeViewModel(
-                supabase = supabase,
-                configStore = configStore
-            )
-
+            val homeViewModel = remember { HomeViewModel(configStore = configStore) }
 
             HomeScreen(
-                competition = config.competition,
-                onChangeCompetition = { newComp ->
-                    HomeViewModel.updateCompetition(newComp)
-                },
+                viewModel = homeViewModel,
                 onScoutNextMatch = { /* navigate to scout */ },
                 onScoutManually = { /* manual screen */ },
                 onViewSchedule = { /* schedule screen */ },
                 onNavigateToData = { navController.navigate(AppRoutes.DATA) },
-
-                onNavigateToRoster = {
-                    navController.navigate(AppRoutes.ROSTER)
-                },
-
-                )
-
+                onNavigateToRoster = { navController.navigate(AppRoutes.ROSTER) },
+            )
         }
 
         /* ---------------- SCOUT ---------------- */
@@ -63,31 +53,27 @@ fun AppNavGraph(
                 navArgument("teamNumber") { type = NavType.IntType }
             )
         ) { backStackEntry ->
-
             val matchId = backStackEntry.arguments!!.getInt("matchId")
             val teamNumber = backStackEntry.arguments!!.getInt("teamNumber")
 
-            val scoutViewModel = ScoutViewModel(
-                supabase = supabase,
-                config = configStore.configFlow
-            )
+            // In a real app, you might want to get these from somewhere else or arguments
+            val competition = "DALTON"
+            val positionLabel = "Red 1"
+            val scouterName = "Scouter"
 
             ScoutScreen(
+                competition = competition,
                 matchId = matchId,
                 teamNumber = teamNumber,
-                viewModel = scoutViewModel,
-                onMatchFinished = {
+                positionLabel = positionLabel,
+                scouterName = scouterName,
+                onFinish = {
                     navController.popBackStack()
                 }
             )
         }
 
-
         composable(AppRoutes.ROSTER) {
-            val context = LocalContext.current
-            val configStore = remember { DeviceConfigStore(context) }
-            val supabase = SupabaseClientProvider.client
-
             val vm = remember {
                 RosterViewModel(
                     supabase = supabase,
@@ -100,7 +86,6 @@ fun AppNavGraph(
                 onBack = { navController.popBackStack() }
             )
         }
-
 
         /* ---------------- DATA (future) ---------------- */
         composable(AppRoutes.DATA) {
