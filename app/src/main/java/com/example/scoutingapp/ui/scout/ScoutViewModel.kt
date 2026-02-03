@@ -22,11 +22,15 @@ data class ScoutUiState(
     val matchId: Int = 0,
     val teamNumber: Int = 0,
     val scouterName: String = "",
-    val positionLabel: String = "",           // e.g., "Red 1" / "Blue 3"
+    val positionLabel: String = "",
     val deviceAlliance: Alliance = Alliance.RED,
-    val autoWinner: Alliance? = null,         // chosen on Auto menu (Red/Blue)
-    val activeShifts: Set<Int> = emptySet(),  // computed based on autoWinner + deviceAlliance
+    val autoWinner: Alliance? = null,
+    val activeShifts: Set<Int> = emptySet(),
     val stage: ScoutStage = ScoutStage.Start,
+
+    // Time tracking (in milliseconds)
+    val timeTotals: MutableMap<String, Long> = mutableMapOf(),
+    val timeCounts: MutableMap<String, Int> = mutableMapOf(),
 
     // Collected data for Supabase insert
     val data: MutableMap<String, Any?> = mutableMapOf(),
@@ -34,7 +38,7 @@ data class ScoutUiState(
     // Timer
     val isClockRunning: Boolean = false,
     val elapsedSec: Int = 0,
-    val totalDurationSec: Int = 150, // 2:30 total; change to 160 for 2:40
+    val totalDurationSec: Int = 150,
     val error: String? = null
 ) {
     val remainingSec: Int get() = max(0, totalDurationSec - elapsedSec)
@@ -42,9 +46,6 @@ data class ScoutUiState(
 
 class ScoutViewModel : ViewModel() {
 
-    // ---------- PHASE PLAN ----------
-    // Default timing (2:30 total). If your field is 2:40, set totalDurationSec=160
-    // and extend Endgame window to 160.
     private val phasePlan = listOf(
         PhaseWindow(ScoutStage.Auto,        0,   20),
         PhaseWindow(ScoutStage.Transition,  20,  30),
@@ -55,14 +56,12 @@ class ScoutViewModel : ViewModel() {
         PhaseWindow(ScoutStage.Endgame,     130, 150)
     )
 
-    // ---------- STATE ----------
     var uiState by mutableStateOf(ScoutUiState())
         private set
 
     private var timerJob: Job? = null
     private var startMillis: Long = 0L
 
-    // ---------- PUBLIC API ----------
     fun initialize(
         competition: String,
         matchId: Int,
@@ -80,45 +79,61 @@ class ScoutViewModel : ViewModel() {
             deviceAlliance = alliance,
             scouterName = scouterName,
             stage = ScoutStage.Start,
+            timeTotals = mutableMapOf(
+                "auto_intake" to 0L, "auto_shoot" to 0L, "auto_defend" to 0L,
+                "s1_intake" to 0L, "s1_shoot" to 0L, "s1_defend" to 0L,
+                "s2_intake" to 0L, "s2_shoot" to 0L, "s2_defend" to 0L,
+                "s3_intake" to 0L, "s3_shoot" to 0L, "s3_defend" to 0L,
+                "s4_intake" to 0L, "s4_shoot" to 0L, "s4_defend" to 0L,
+                "end_intake" to 0L, "end_shoot" to 0L, "end_defend" to 0L
+            ),
+            timeCounts = mutableMapOf(
+                "auto_intake" to 0, "auto_shoot" to 0, "auto_defend" to 0,
+                "s1_intake" to 0, "s1_shoot" to 0, "s1_defend" to 0,
+                "s2_intake" to 0, "s2_shoot" to 0, "s2_defend" to 0,
+                "s3_intake" to 0, "s3_shoot" to 0, "s3_defend" to 0,
+                "s4_intake" to 0, "s4_shoot" to 0, "s4_defend" to 0,
+                "end_intake" to 0, "end_shoot" to 0, "end_defend" to 0
+            ),
             data = mutableMapOf(
-                "id" to matchId,              // PK if that's your pattern
-                "team_number" to teamNumber,  // include if your table stores it
+                "id" to matchId,
+                "team_number" to teamNumber,
                 "preload" to false,
                 "on_field" to true,
                 "won_auto" to null,
 
-                // Auto counters (optional)
-                "auto_intake_ct" to 0,
-                "auto_shoot_ct" to 0,
-                "auto_drop_ct" to 0,
-                "auto_defend_ct" to 0,
+                // Summary fields
+                "bump" to false,
+                "trench" to false,
+                "ground_intake" to false,
+                "station" to false,
+                "driver_skill" to 3,
+                "aclimb_level" to 0,
+                "eclimb_level" to 0,
+                "notes" to "",
 
-                // Shift counters (optional; adjust or remove to match your schema)
-                "s1_intake_ct" to 0, "s1_shoot_ct" to 0, "s1_drop_ct" to 0, "s1_defend_ct" to 0,
-                "s2_intake_ct" to 0, "s2_shoot_ct" to 0, "s2_drop_ct" to 0, "s2_defend_ct" to 0,
-                "s3_intake_ct" to 0, "s3_shoot_ct" to 0, "s3_drop_ct" to 0, "s3_defend_ct" to 0,
-                "s4_intake_ct" to 0, "s4_shoot_ct" to 0, "s4_drop_ct" to 0, "s4_defend_ct" to 0,
-
-                // Endgame counters (placeholder until you define specific endgame fields)
-                "end_intake_ct" to 0, "end_shoot_ct" to 0, "end_drop_ct" to 0, "end_defend_ct" to 0
+                // Averages (calculated at end)
+                "avg_intake" to 0.0,
+                "avg_shoot" to 0.0,
+                "avg_defend" to 0.0
             ),
-            totalDurationSec = 150 // change to 160 if your matches are 2:40
+            totalDurationSec = 150
         )
     }
 
     fun updateField(field: String, value: Any?) {
         uiState.data[field] = value
-        uiState = uiState.copy() // trigger recomposition
+        uiState = uiState.copy()
     }
 
-    fun increment(field: String) {
-        val cur = (uiState.data[field] as? Int) ?: 0
-        updateField(field, cur + 1)
-    }
+    fun addTime(action: String, additionalMs: Long) {
+        val currentTotal = uiState.timeTotals[action] ?: 0L
+        val currentCount = uiState.timeCounts[action] ?: 0
 
-    fun decrement(field: String) {
-        val cur = (uiState.data[field] as? Int) ?: 0
-        updateField(field, max(0, cur - 1))
+        uiState.timeTotals[action] = currentTotal + additionalMs
+        uiState.timeCounts[action] = currentCount + 1
+
+        uiState = uiState.copy()
     }
 
     fun setStage(stage: ScoutStage) {
@@ -150,6 +165,37 @@ class ScoutViewModel : ViewModel() {
         return "%d:%02d".format(m, s)
     }
 
+    private fun calculateAverages() {
+        // Combine all intake times
+        val intakeActions = listOf("auto_intake", "s1_intake", "s2_intake", "s3_intake", "s4_intake", "end_intake")
+        val shootActions = listOf("auto_shoot", "s1_shoot", "s2_shoot", "s3_shoot", "s4_shoot", "end_shoot")
+        val defendActions = listOf("auto_defend", "s1_defend", "s2_defend", "s3_defend", "s4_defend", "end_defend")
+
+        val avgIntake = calculateAvgTime(intakeActions)
+        val avgShoot = calculateAvgTime(shootActions)
+        val avgDefend = calculateAvgTime(defendActions)
+
+        updateField("avg_intake", avgIntake)
+        updateField("avg_shoot", avgShoot)
+        updateField("avg_defend", avgDefend)
+    }
+
+    private fun calculateAvgTime(actions: List<String>): Double {
+        var totalMs = 0L
+        var totalCount = 0
+
+        actions.forEach { action ->
+            totalMs += uiState.timeTotals[action] ?: 0L
+            totalCount += uiState.timeCounts[action] ?: 0
+        }
+
+        return if (totalCount > 0) {
+            (totalMs.toDouble() / totalCount) / 1000.0 // Convert to seconds
+        } else {
+            0.0
+        }
+    }
+
     fun stopMatchClock() {
         timerJob?.cancel()
         timerJob = null
@@ -161,7 +207,6 @@ class ScoutViewModel : ViewModel() {
         uiState = uiState.copy(elapsedSec = 0, stage = ScoutStage.Start)
     }
 
-    // ---------- INTERNAL: TIMER ----------
     fun startMatchClock() {
         if (uiState.isClockRunning) return
         val now = SystemClock.elapsedRealtime()
@@ -187,6 +232,7 @@ class ScoutViewModel : ViewModel() {
                 if (bounded >= uiState.totalDurationSec) {
                     withContext(Dispatchers.Main) {
                         stopMatchClock()
+                        calculateAverages()
                         uiState = uiState.copy(stage = ScoutStage.Summary)
                     }
                     break
@@ -205,7 +251,6 @@ class ScoutViewModel : ViewModel() {
     private fun activeShiftsFor(alliance: Alliance, winner: Alliance): Set<Int> =
         if (alliance == winner) setOf(2, 4) else setOf(1, 3)
 
-    // ---------- Supabase Submit (placeholder) ----------
     suspend fun submitData() {
         // TODO: plug into your SupabaseClientProvider + TableResolver and insert uiState.data
     }

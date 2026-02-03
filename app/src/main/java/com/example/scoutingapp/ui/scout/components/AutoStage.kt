@@ -1,17 +1,23 @@
 package com.example.scoutingapp.ui.scout.components
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.scoutingapp.ui.scout.Alliance
+import kotlinx.coroutines.delay
 
 @Composable
 fun AutoStage(
@@ -19,113 +25,223 @@ fun AutoStage(
     matchId: Int,
     positionLabel: String,
     clockText: String,
-    intakeCount: Int,
-    shootCount: Int,
-    dropCount: Int,
-    defendCount: Int,
-    onIncrement: (field: String) -> Unit,
-    onDecrement: (field: String) -> Unit,
-    autoWinner: Alliance?,                // null until chosen
+    intakeTotalMs: Long,
+    shootTotalMs: Long,
+    defendTotalMs: Long,
+    onTimeUpdate: (action: String, additionalMs: Long) -> Unit,
+    autoWinner: Alliance?,
     onPickWinner: (Alliance) -> Unit
 ) {
-    Row(
+    val isRed = positionLabel.startsWith("Red", ignoreCase = true)
+    val allianceColor = if (isRed) Color(0xFFDC143C) else Color(0xFF1E90FF)
+
+    Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(16.dp)
+            .background(Color(0xFF3E3E3E))
+            .padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // LEFT: Field + action buttons
-        Column(
-            modifier = Modifier
-                .weight(3f)
-                .fillMaxHeight()
+        // Top bar
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            StageTopBar(
-                teamNumber = teamNumber,
-                positionLabel = positionLabel,
-                stageChipText = "Auto",
-                matchLabel = "Quals $matchId",
-                clockText = clockText,
-                activeGrey = false // grey highlight reserved for active Shifts + Endgame
+            Text(
+                text = "$teamNumber",
+                color = Color.White,
+                fontSize = 32.sp,
+                fontWeight = FontWeight.Bold
             )
 
-            Spacer(Modifier.height(12.dp))
-
-            FieldBox()
-
-            Spacer(Modifier.height(12.dp))
-
-            Row(
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth()
+            Surface(
+                color = allianceColor,
+                shape = RoundedCornerShape(8.dp)
             ) {
-                CounterButton(
-                    label = "Intake",
-                    color = Color(0xFFFFC107),
-                    count = intakeCount,
-                    onPlus = { onIncrement("auto_intake_ct") },
-                    onMinus = { onDecrement("auto_intake_ct") }
-                )
-                CounterButton(
-                    label = "Shoot",
-                    color = Color(0xFFFF5722),
-                    count = shootCount,
-                    onPlus = { onIncrement("auto_shoot_ct") },
-                    onMinus = { onDecrement("auto_shoot_ct") }
-                )
-                CounterButton(
-                    label = "Drop",
-                    color = Color(0xFF9E9E9E),
-                    count = dropCount,
-                    onPlus = { onIncrement("auto_drop_ct") },
-                    onMinus = { onDecrement("auto_drop_ct") }
-                )
-                CounterButton(
-                    label = "Defend",
-                    color = Color(0xFF607D8B),
-                    count = defendCount,
-                    onPlus = { onIncrement("auto_defend_ct") },
-                    onMinus = { onDecrement("auto_defend_ct") }
+                Text(
+                    text = positionLabel,
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                 )
             }
+
+            Surface(
+                color = Color(0xFFEBB302),
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Text(
+                    text = "Quals $matchId - Auto",
+                    color = Color.Black,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                )
+            }
+
+            Text(
+                text = clockText,
+                color = Color.White,
+                fontSize = 32.sp,
+                fontWeight = FontWeight.Bold
+            )
         }
 
-        Spacer(Modifier.width(16.dp))
+        Spacer(Modifier.height(24.dp))
 
-        // RIGHT: Winner prompt (blocks visually until chosen)
-        Column(
+        // Field view
+        Box(
             modifier = Modifier
-                .weight(2f)
-                .fillMaxHeight()
-                .background(Color(0xFF3B3838), RoundedCornerShape(12.dp)),
-            verticalArrangement = Arrangement.Center,
+                .fillMaxWidth()
+                .weight(1f)
+                .background(Color(0xFF2B2B2B), RoundedCornerShape(8.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            // TODO: Uncomment when field_layout.png added
+            // Image(
+            //     painter = painterResource(id = R.drawable.field_layout),
+            //     contentDescription = "Field",
+            //     modifier = Modifier.fillMaxSize(),
+            //     contentScale = ContentScale.Fit
+            // )
+
+            Text(
+                "Field Layout",
+                color = Color.LightGray,
+                style = MaterialTheme.typography.titleMedium
+            )
+        }
+
+        Spacer(Modifier.height(24.dp))
+
+        // Action buttons (hold to track time)
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            HoldTimerButton(
+                label = "Intake",
+                totalMs = intakeTotalMs,
+                backgroundColor = Color(0xFFEBB302),
+                textColor = Color.Black,
+                onTimeUpdate = { onTimeUpdate("auto_intake", it) }
+            )
+            HoldTimerButton(
+                label = "Shoot",
+                totalMs = shootTotalMs,
+                backgroundColor = Color(0xFFEBB302),
+                textColor = Color.Black,
+                onTimeUpdate = { onTimeUpdate("auto_shoot", it) }
+            )
+            HoldTimerButton(
+                label = "Defend",
+                totalMs = defendTotalMs,
+                backgroundColor = Color(0xFF6B6B6B),
+                textColor = Color.White,
+                onTimeUpdate = { onTimeUpdate("auto_defend", it) }
+            )
+        }
+
+        Spacer(Modifier.height(16.dp))
+
+        // Auto winner selection
+        if (autoWinner == null) {
+            Text(
+                text = "Who won auto?",
+                color = Color.White,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Surface(
+                    color = Color(0xFFDC143C),
+                    shape = RoundedCornerShape(12.dp),
+                    onClick = { onPickWinner(Alliance.RED) }
+                ) {
+                    Text(
+                        text = "Red",
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 18.sp,
+                        modifier = Modifier.padding(horizontal = 32.dp, vertical = 12.dp)
+                    )
+                }
+                Surface(
+                    color = Color(0xFF1E90FF),
+                    shape = RoundedCornerShape(12.dp),
+                    onClick = { onPickWinner(Alliance.BLUE) }
+                ) {
+                    Text(
+                        text = "Blue",
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 18.sp,
+                        modifier = Modifier.padding(horizontal = 32.dp, vertical = 12.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun HoldTimerButton(
+    label: String,
+    totalMs: Long,
+    backgroundColor: Color,
+    textColor: Color,
+    onTimeUpdate: (additionalMs: Long) -> Unit
+) {
+    var isPressed by remember { mutableStateOf(false) }
+    var startTime by remember { mutableStateOf(0L) }
+
+    LaunchedEffect(isPressed) {
+        if (isPressed) {
+            startTime = System.currentTimeMillis()
+            while (isPressed) {
+                delay(100)
+            }
+            // When released, calculate elapsed time
+            val elapsed = System.currentTimeMillis() - startTime
+            onTimeUpdate(elapsed)
+        }
+    }
+
+    val displayTime = totalMs / 1000.0
+
+    Surface(
+        color = backgroundColor,
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier
+            .width(140.dp)
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onPress = {
+                        isPressed = true
+                        tryAwaitRelease()
+                        isPressed = false
+                    }
+                )
+            }
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                text = clockText,
-                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
-                color = Color.White
+                text = label,
+                color = textColor,
+                fontWeight = FontWeight.Bold,
+                fontSize = 18.sp
             )
-            Spacer(Modifier.height(16.dp))
-            Text(
-                text = "Who scored the most auto points?",
-                style = MaterialTheme.typography.titleMedium,
-                color = Color.White
-            )
-            Spacer(Modifier.height(16.dp))
-
-            Row {
-                WinnerButton(
-                    text = "Red",
-                    background = Color(0xFFB71C1C),
-                    selected = autoWinner == Alliance.RED,
-                    onClick = { onPickWinner(Alliance.RED) }
-                )
-                Spacer(Modifier.width(12.dp))
-                WinnerButton(
-                    text = "Blue",
-                    background = Color(0xFF0D47A1),
-                    selected = autoWinner == Alliance.BLUE,
-                    onClick = { onPickWinner(Alliance.BLUE) }
+            if (displayTime > 0) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "%.1fs".format(displayTime),
+                    color = textColor,
+                    fontSize = 14.sp
                 )
             }
         }

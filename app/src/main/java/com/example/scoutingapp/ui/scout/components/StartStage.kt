@@ -1,5 +1,6 @@
 package com.example.scoutingapp.ui.scout.components
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -8,6 +9,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -16,7 +19,7 @@ import androidx.compose.ui.unit.sp
 fun StartStage(
     teamNumber: Int,
     matchId: Int,
-    positionLabel: String, // "Red 1" / "Blue 3"
+    positionLabel: String,
     clockText: String,
     initialPreload: Boolean,
     initialOnField: Boolean,
@@ -25,45 +28,107 @@ fun StartStage(
     var preload by remember { mutableStateOf(initialPreload) }
     var onField by remember { mutableStateOf(initialOnField) }
 
+    val isRed = positionLabel.startsWith("Red", ignoreCase = true)
+    val allianceColor = if (isRed) Color(0xFFDC143C) else Color(0xFF1E90FF)
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(16.dp)
+            .background(Color(0xFF3E3E3E))
+            .padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-
         // Top bar
-        StageTopBar(
-            teamNumber = teamNumber,
-            positionLabel = positionLabel,
-            stageChipText = "Start",
-            matchLabel = "Quals $matchId",
-            clockText = clockText,
-            activeGrey = false
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "$teamNumber",
+                color = Color.White,
+                fontSize = 32.sp,
+                fontWeight = FontWeight.Bold
+            )
 
-        Spacer(Modifier.height(16.dp))
+            Surface(
+                color = allianceColor,
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Text(
+                    text = positionLabel,
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                )
+            }
 
-        // Field graphic placeholder
+            Surface(
+                color = Color(0xFFEBB302),
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Text(
+                    text = "Quals $matchId - Start",
+                    color = Color.Black,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                )
+            }
+
+            Surface(
+                color = Color(0xFFEBB302),
+                shape = RoundedCornerShape(8.dp),
+                onClick = { onPlay(preload, onField) }
+            ) {
+                Text(
+                    text = "▶",
+                    color = Color.Black,
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                )
+            }
+
+            Text(
+                text = clockText,
+                color = Color.White,
+                fontSize = 32.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+
+        Spacer(Modifier.height(24.dp))
+
+        // Field view
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .background(Color(0xFF2B2B2B), RoundedCornerShape(12.dp)),
+                .background(Color(0xFF2B2B2B), RoundedCornerShape(8.dp)),
             contentAlignment = Alignment.Center
         ) {
+            // TODO: Uncomment when you add field_layout.png to drawable
+            // Image(
+            //     painter = painterResource(id = R.drawable.field_layout),
+            //     contentDescription = "Field",
+            //     modifier = Modifier.fillMaxSize(),
+            //     contentScale = ContentScale.Fit
+            // )
+
             Text(
-                "Field View",
+                "Field Layout",
                 color = Color.LightGray,
                 style = MaterialTheme.typography.titleMedium
             )
         }
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(24.dp))
 
         // Bottom controls
         Row(
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            modifier = Modifier.fillMaxWidth()
+            horizontalArrangement = Arrangement.spacedBy(48.dp),
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
             YesNoSelector(
                 label = "Fuel Preload",
@@ -76,12 +141,52 @@ fun StartStage(
                 value = onField,
                 onChange = { onField = it }
             )
+        }
 
-            FilledTonalButton(
-                onClick = { onPlay(preload, onField) },
-                shape = RoundedCornerShape(8.dp)
+        Spacer(Modifier.height(16.dp))
+    }
+}
+
+@Composable
+private fun YesNoSelector(
+    label: String,
+    value: Boolean,
+    onChange: (Boolean) -> Unit
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.titleMedium,
+            color = Color.White,
+            fontWeight = FontWeight.Bold
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Surface(
+                color = if (value) Color(0xFFEBB302) else Color(0xFF6B6B6B),
+                shape = RoundedCornerShape(8.dp),
+                onClick = { onChange(true) }
             ) {
-                Text("▶ Start", fontSize = 18.sp)
+                Text(
+                    text = "Yes",
+                    color = if (value) Color.Black else Color.White,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+                )
+            }
+            Surface(
+                color = if (!value) Color(0xFF6B6B6B) else Color(0xFF3E3E3E),
+                shape = RoundedCornerShape(8.dp),
+                onClick = { onChange(false) }
+            ) {
+                Text(
+                    text = "No",
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+                )
             }
         }
     }

@@ -1,11 +1,19 @@
 package com.example.scoutingapp.ui.scout.components
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 @Composable
 fun ShiftStage(
@@ -15,77 +23,123 @@ fun ShiftStage(
     matchId: Int,
     positionLabel: String,
     clockText: String,
-    intakeCount: Int,
-    shootCount: Int,
-    dropCount: Int,
-    defendCount: Int,
-    onIncrement: (key: String) -> Unit,
-    onDecrement: (key: String) -> Unit
+    intakeTotalMs: Long,
+    shootTotalMs: Long,
+    defendTotalMs: Long,
+    onTimeUpdate: (action: String, additionalMs: Long) -> Unit
 ) {
     val prefix = "s${shiftNumber}"
+    val isRed = positionLabel.startsWith("Red", ignoreCase = true)
+    val allianceColor = if (isRed) Color(0xFFDC143C) else Color(0xFF1E90FF)
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(16.dp)
+            .background(Color(0xFF3E3E3E))
+            .padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Top bar with ACTIVE highlight (greyed when active)
-        StageTopBar(
-            teamNumber = teamNumber,
-            positionLabel = positionLabel,
-            stageChipText = "Shift $shiftNumber",
-            matchLabel = "Quals $matchId",
-            clockText = clockText,
-            activeGrey = isActive
-        )
-
-        Spacer(Modifier.height(12.dp))
-
-        // Optional hint
-        Text(
-            text = if (isActive) "This shift is ACTIVE for your alliance." else "This shift is INACTIVE for your alliance.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = if (isActive) Color(0xFFBDBDBD) else Color(0xFFB0BEC5)
-        )
-
-        Spacer(Modifier.height(12.dp))
-
-        FieldBox()
-
-        Spacer(Modifier.height(12.dp))
-
+        // Top bar
         Row(
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
-            modifier = Modifier.fillMaxWidth()
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            CounterButton(
-                label = "Intake",
-                color = Color(0xFFFFC107),
-                count = intakeCount,
-                onPlus = { onIncrement("${prefix}_intake_ct") },
-                onMinus = { onDecrement("${prefix}_intake_ct") }
+            Text(
+                text = "$teamNumber",
+                color = Color.White,
+                fontSize = 32.sp,
+                fontWeight = FontWeight.Bold
             )
-            CounterButton(
-                label = "Shoot",
-                color = Color(0xFFFF5722),
-                count = shootCount,
-                onPlus = { onIncrement("${prefix}_shoot_ct") },
-                onMinus = { onDecrement("${prefix}_shoot_ct") }
-            )
-            CounterButton(
-                label = "Drop",
-                color = Color(0xFF9E9E9E),
-                count = dropCount,
-                onPlus = { onIncrement("${prefix}_drop_ct") },
-                onMinus = { onDecrement("${prefix}_drop_ct") }
-            )
-            CounterButton(
-                label = "Defend",
-                color = Color(0xFF607D8B),
-                count = defendCount,
-                onPlus = { onIncrement("${prefix}_defend_ct") },
-                onMinus = { onDecrement("${prefix}_defend_ct") }
+
+            Surface(
+                color = allianceColor,
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Text(
+                    text = positionLabel,
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                )
+            }
+
+            Surface(
+                color = Color(0xFFEBB302),
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Text(
+                    text = "Quals $matchId - ${if (isActive) "Active" else "Inactive"} Shift",
+                    color = Color.Black,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                )
+            }
+
+            Text(
+                text = clockText,
+                color = Color.White,
+                fontSize = 32.sp,
+                fontWeight = FontWeight.Bold
             )
         }
+
+        Spacer(Modifier.height(24.dp))
+
+        // Field view
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .background(Color(0xFF2B2B2B), RoundedCornerShape(8.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            // TODO: Uncomment when field_layout.png added
+            // Image(
+            //     painter = painterResource(id = R.drawable.field_layout),
+            //     contentDescription = "Field",
+            //     modifier = Modifier.fillMaxSize(),
+            //     contentScale = ContentScale.Fit
+            // )
+
+            Text(
+                "Field Layout",
+                color = Color.LightGray,
+                style = MaterialTheme.typography.titleMedium
+            )
+        }
+
+        Spacer(Modifier.height(24.dp))
+
+        // Action buttons
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            HoldTimerButton(
+                label = "Intake",
+                totalMs = intakeTotalMs,
+                backgroundColor = Color(0xFFEBB302),
+                textColor = Color.Black,
+                onTimeUpdate = { onTimeUpdate("${prefix}_intake", it) }
+            )
+            HoldTimerButton(
+                label = "Shoot",
+                totalMs = shootTotalMs,
+                backgroundColor = Color(0xFFEBB302),
+                textColor = Color.Black,
+                onTimeUpdate = { onTimeUpdate("${prefix}_shoot", it) }
+            )
+            HoldTimerButton(
+                label = "Defend",
+                totalMs = defendTotalMs,
+                backgroundColor = Color(0xFF6B6B6B),
+                textColor = Color.White,
+                onTimeUpdate = { onTimeUpdate("${prefix}_defend", it) }
+            )
+        }
+
+        Spacer(Modifier.height(16.dp))
     }
 }
