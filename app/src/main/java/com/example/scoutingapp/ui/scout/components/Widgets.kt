@@ -84,7 +84,7 @@ fun StageTopBar(
 
         Text(
             text = clockText,
-            style = MaterialTheme.typTypography.headlineSmall.copy(fontWeight = FontWeight.Bold)
+            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold)
         )
     }
 }
