@@ -15,6 +15,7 @@ import com.example.scoutingapp.ui.home.HomeViewModel
 import com.example.scoutingapp.ui.scout.ScoutViewModel
 import com.example.scoutingapp.ui.roster.RosterViewModel
 import com.example.scoutingapp.ui.roster.RosterScreen
+import com.example.scoutingapp.ui.data.DataScreen
 
 @Composable
 fun AppNavGraph(
@@ -37,11 +38,10 @@ fun AppNavGraph(
 
             HomeScreen(
                 viewModel = homeViewModel,
-                onScoutNextMatch = { /* navigate to scout */ },
-                onScoutManually = { /* manual screen */ },
-                onViewSchedule = { /* schedule screen */ },
+                onScoutNextMatch = { /* TODO: navigate to scout */ },
+                onScoutManually = { /* TODO: manual screen */ },
                 onNavigateToData = { navController.navigate(AppRoutes.DATA) },
-                onNavigateToRoster = { navController.navigate(AppRoutes.ROSTER) },
+                onNavigateToRoster = { navController.navigate(AppRoutes.ROSTER) }
             )
         }
 
@@ -56,7 +56,6 @@ fun AppNavGraph(
             val matchId = backStackEntry.arguments!!.getInt("matchId")
             val teamNumber = backStackEntry.arguments!!.getInt("teamNumber")
 
-            // In a real app, you might want to get these from somewhere else or arguments
             val competition = "DALTON"
             val positionLabel = "Red 1"
             val scouterName = "Scouter"
@@ -73,6 +72,7 @@ fun AppNavGraph(
             )
         }
 
+        /* ---------------- ROSTER ---------------- */
         composable(AppRoutes.ROSTER) {
             val vm = remember {
                 RosterViewModel(
@@ -87,9 +87,22 @@ fun AppNavGraph(
             )
         }
 
-        /* ---------------- DATA (future) ---------------- */
+        /* ---------------- DATA ---------------- */
         composable(AppRoutes.DATA) {
-            // DataScreen()
+            val competition = "DALTON" // TODO: Get from config store
+            DataScreen(
+                competition = competition,
+                onNavigateToHome = {
+                    navController.navigate(AppRoutes.HOME) {
+                        popUpTo(AppRoutes.HOME) { inclusive = false }
+                        launchSingleTop = true
+                    }
+                },
+                onTeamOpen = { matchId, position, team ->
+                    // Optional: navigate to scout screen for this team
+                    navController.navigate("${AppRoutes.SCOUT}/$matchId/$team")
+                }
+            )
         }
     }
 }
