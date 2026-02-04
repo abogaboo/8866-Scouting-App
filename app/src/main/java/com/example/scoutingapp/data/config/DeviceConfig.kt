@@ -5,5 +5,3 @@ data class DeviceConfig(
     val scoutPosition: ScoutPosition,
     val scoutName: String
 )
-{
-}
