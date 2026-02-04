@@ -126,17 +126,17 @@ fun StartStage(
 
         // Bottom controls
         Row(
-            horizontalArrangement = Arrangement.spacedBy(48.dp),
+            horizontalArrangement = Arrangement.spacedBy(48.dp, Alignment.CenterHorizontally),
             modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            YesNoSelector(
+            StartStageYesNoSelector(
                 label = "Fuel Preload",
                 value = preload,
                 onChange = { preload = it }
             )
 
-            YesNoSelector(
+            StartStageYesNoSelector(
                 label = "On Field",
                 value = onField,
                 onChange = { onField = it }
@@ -148,7 +148,7 @@ fun StartStage(
 }
 
 @Composable
-private fun YesNoSelector(
+private fun StartStageYesNoSelector(
     label: String,
     value: Boolean,
     onChange: (Boolean) -> Unit
