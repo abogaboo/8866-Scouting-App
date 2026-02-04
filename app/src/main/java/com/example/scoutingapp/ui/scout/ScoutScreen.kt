@@ -58,6 +58,11 @@ fun ScoutScreen(
             )
         }
 
+        is ScoutStage.AutoWinnerScreen -> {
+            // Optional: show a specific UI for AutoWinnerScreen if needed
+            // For now, we'll just handle it as a placeholder to fix the compilation error
+        }
+
         is ScoutStage.Transition -> {
             // Optional: show simple transition screen or just continue
         }
