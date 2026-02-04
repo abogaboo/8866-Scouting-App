@@ -64,7 +64,7 @@ fun ScoutScreen(
         }
 
         is ScoutStage.Transition -> {
-            // Optional: show simple transition screen or just continue
+            // Show transition stage, both alliances active
         }
 
         is ScoutStage.Shift1 -> {
