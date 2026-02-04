@@ -116,9 +116,9 @@ fun AutoStage(
 
         // Action buttons (hold to track time)
         Row(
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
             modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally
+            verticalAlignment = Alignment.CenterVertically
         ) {
             HoldTimerButton(
                 label = "Intake",
@@ -154,7 +154,7 @@ fun AutoStage(
                 fontWeight = FontWeight.Bold
             )
             Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally)) {
                 Surface(
                     color = Color(0xFFDC143C),
                     shape = RoundedCornerShape(12.dp),
