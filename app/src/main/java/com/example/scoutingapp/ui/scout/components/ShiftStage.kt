@@ -45,6 +45,7 @@ fun ShiftStage(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
+            @Suppress("ControlFlowWithEmptyBody")
             Text(
                 text = "$teamNumber",
                 color = Color.White,
@@ -113,9 +114,9 @@ fun ShiftStage(
 
         // Action buttons
         Row(
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
             modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally
+            verticalAlignment = Alignment.CenterVertically
         ) {
             HoldTimerButton(
                 label = "Intake",

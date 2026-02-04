@@ -111,8 +111,7 @@ fun EndgameStage(
         // Action buttons
         Row(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally
+            modifier = Modifier.fillMaxWidth()
         ) {
             HoldTimerButton(
                 label = "Intake",
