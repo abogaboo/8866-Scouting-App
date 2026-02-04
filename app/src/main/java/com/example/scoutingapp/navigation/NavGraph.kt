@@ -13,8 +13,6 @@ import com.example.scoutingapp.ui.home.HomeScreen
 import com.example.scoutingapp.ui.scout.ScoutScreen
 import com.example.scoutingapp.ui.home.HomeViewModel
 import com.example.scoutingapp.ui.scout.ScoutViewModel
-import com.example.scoutingapp.ui.roster.RosterViewModel
-import com.example.scoutingapp.ui.roster.RosterScreen
 import com.example.scoutingapp.ui.data.DataScreen
 
 @Composable
@@ -69,21 +67,6 @@ fun AppNavGraph(
                 onFinish = {
                     navController.popBackStack()
                 }
-            )
-        }
-
-        /* ---------------- ROSTER ---------------- */
-        composable(AppRoutes.ROSTER) {
-            val vm = remember {
-                RosterViewModel(
-                    supabase = supabase,
-                    configStore = configStore
-                )
-            }
-
-            RosterScreen(
-                viewModel = vm,
-                onBack = { navController.popBackStack() }
             )
         }
 
