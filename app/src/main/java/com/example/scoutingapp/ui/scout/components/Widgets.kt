@@ -90,11 +90,9 @@ fun StageTopBar(
 }
 
 @Composable
-fun FieldBox() {
+fun FieldBox(modifier: Modifier = Modifier) {
     Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .weight(1f)
+        modifier = modifier
             .background(Color(0xFF2B2B2B), RoundedCornerShape(12.dp)),
         contentAlignment = Alignment.Center
     ) {
