@@ -32,37 +32,46 @@ fun AppNavGraph(
 
         /* ---------------- HOME ---------------- */
         composable(AppRoutes.HOME) {
-            val homeViewModel = remember { HomeViewModel(configStore = configStore) }
+            val homeViewModel: HomeViewModel = viewModel(
+                factory = HomeViewModel.factory(configStore, supabase)
+            )
 
             HomeScreen(
                 viewModel = homeViewModel,
-                onScoutNextMatch = { /* TODO: navigate to scout */ },
-                onScoutManually = { /* TODO: manual screen */ },
+                onScoutNextMatch = {
+                    homeViewModel.scoutNextMatch { matchId, teamNumber, position, scouterName, competition ->
+                        navController.navigate("${AppRoutes.SCOUT}/$competition/$matchId/$teamNumber/$position/$scouterName")
+                    }
+                },
+                onScoutManually = {
+                    // Dialog is shown in HomeScreen
+                },
                 onNavigateToData = { navController.navigate(AppRoutes.DATA) },
-                onNavigateToRoster = { navController.navigate(AppRoutes.ROSTER) }
             )
         }
 
         /* ---------------- SCOUT ---------------- */
         composable(
-            route = "${AppRoutes.SCOUT}/{matchId}/{teamNumber}",
+            route = "${AppRoutes.SCOUT}/{competition}/{matchId}/{teamNumber}/{position}/{scouterName}",
             arguments = listOf(
+                navArgument("competition") { type = NavType.StringType },
                 navArgument("matchId") { type = NavType.IntType },
-                navArgument("teamNumber") { type = NavType.IntType }
+                navArgument("teamNumber") { type = NavType.IntType },
+                navArgument("position") { type = NavType.StringType },
+                navArgument("scouterName") { type = NavType.StringType }
             )
         ) { backStackEntry ->
+            val competition = backStackEntry.arguments!!.getString("competition")!!
             val matchId = backStackEntry.arguments!!.getInt("matchId")
             val teamNumber = backStackEntry.arguments!!.getInt("teamNumber")
-
-            val competition = "DALTON"
-            val positionLabel = "Red 1"
-            val scouterName = "Scouter"
+            val position = backStackEntry.arguments!!.getString("position")!!
+            val scouterName = backStackEntry.arguments!!.getString("scouterName")!!
 
             ScoutScreen(
                 competition = competition,
                 matchId = matchId,
                 teamNumber = teamNumber,
-                positionLabel = positionLabel,
+                positionLabel = position,
                 scouterName = scouterName,
                 onFinish = {
                     navController.popBackStack()

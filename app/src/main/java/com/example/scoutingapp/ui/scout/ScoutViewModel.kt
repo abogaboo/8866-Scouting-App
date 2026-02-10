@@ -5,7 +5,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.scoutingapp.data.config.ScoutPosition
+import com.example.scoutingapp.domain.TableResolver
+import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.postgrest.from
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -39,12 +44,19 @@ data class ScoutUiState(
     val isClockRunning: Boolean = false,
     val elapsedSec: Int = 0,
     val totalDurationSec: Int = 150,
-    val error: String? = null
+    val error: String? = null,
+
+    // Submission state
+    val isSubmitting: Boolean = false,
+    val submitSuccess: Boolean = false,
+    val submitError: String? = null
 ) {
     val remainingSec: Int get() = max(0, totalDurationSec - elapsedSec)
 }
 
-class ScoutViewModel : ViewModel() {
+class ScoutViewModel(
+    private val supabase: SupabaseClient
+) : ViewModel() {
 
     private val phasePlan = listOf(
         PhaseWindow(ScoutStage.Auto,        0,   20),
@@ -251,7 +263,69 @@ class ScoutViewModel : ViewModel() {
     private fun activeShiftsFor(alliance: Alliance, winner: Alliance): Set<Int> =
         if (alliance == winner) setOf(2, 4) else setOf(1, 3)
 
-    suspend fun submitData() {
-        // TODO: plug into your SupabaseClientProvider + TableResolver and insert uiState.data
+    fun submitData(onSuccess: () -> Unit) {
+        viewModelScope.launch {
+            try {
+                uiState = uiState.copy(isSubmitting = true, submitError = null)
+
+                // Calculate averages before submission
+                calculateAverages()
+
+                // Convert position label to ScoutPosition
+                val scoutPosition = parsePositionLabel(uiState.positionLabel)
+
+                // Get the correct table name
+                val competitionKey = uiState.competition
+                val competition = com.example.scoutingapp.data.config.Competition.values()
+                    .firstOrNull { it.key == competitionKey }
+                    ?: throw IllegalArgumentException("Invalid competition: $competitionKey")
+
+                val tableName = TableResolver.data(competition, scoutPosition)
+
+                // Insert data into Supabase
+                supabase.from(tableName)
+                    .insert(uiState.data)
+
+                uiState = uiState.copy(
+                    isSubmitting = false,
+                    submitSuccess = true
+                )
+
+                // Call success callback after brief delay to show success state
+                delay(500)
+                onSuccess()
+
+            } catch (e: Exception) {
+                uiState = uiState.copy(
+                    isSubmitting = false,
+                    submitError = "Failed to submit data: ${e.message}"
+                )
+            }
+        }
+    }
+
+    private fun parsePositionLabel(label: String): ScoutPosition {
+        return when (label.replace(" ", "_").uppercase()) {
+            "RED_1" -> ScoutPosition.RED_1
+            "RED_2" -> ScoutPosition.RED_2
+            "RED_3" -> ScoutPosition.RED_3
+            "BLUE_1" -> ScoutPosition.BLUE_1
+            "BLUE_2" -> ScoutPosition.BLUE_2
+            "BLUE_3" -> ScoutPosition.BLUE_3
+            else -> throw IllegalArgumentException("Invalid position label: $label")
+        }
+    }
+
+    fun clearSubmitError() {
+        uiState = uiState.copy(submitError = null)
+    }
+    companion object {
+        fun factory(supabase: SupabaseClient): ViewModelProvider.Factory =
+            object : ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                    return ScoutViewModel(supabase) as T
+                }
+            }
     }
 }

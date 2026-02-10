@@ -1,8 +1,13 @@
 package com.example.scoutingapp.ui.scout
 
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.scoutingapp.data.supabase.SupabaseClientProvider
 import com.example.scoutingapp.ui.scout.components.*
 
 @Composable
@@ -14,7 +19,10 @@ fun ScoutScreen(
     scouterName: String,
     onFinish: () -> Unit
 ) {
-    val vm: ScoutViewModel = viewModel()
+    val supabase = SupabaseClientProvider.supabase
+    val vm: ScoutViewModel = viewModel(
+        factory = ScoutViewModel.factory(supabase)
+    )
 
     LaunchedEffect(competition, matchId, teamNumber, positionLabel, scouterName) {
         vm.initialize(
@@ -27,6 +35,20 @@ fun ScoutScreen(
     }
 
     val state = vm.uiState
+
+    // Show error dialog if submission failed
+    if (state.submitError != null) {
+        AlertDialog(
+            onDismissRequest = { vm.clearSubmitError() },
+            title = { Text("Submission Error") },
+            text = { Text(state.submitError) },
+            confirmButton = {
+                TextButton(onClick = { vm.clearSubmitError() }) {
+                    Text("OK")
+                }
+            }
+        )
+    }
 
     when (state.stage) {
         is ScoutStage.Start -> {
@@ -157,6 +179,7 @@ fun ScoutScreen(
                 aclimbLevel = (state.data["aclimb_level"] as? Int) ?: 0,
                 eclimbLevel = (state.data["eclimb_level"] as? Int) ?: 0,
                 notes = (state.data["notes"] as? String) ?: "",
+                isSubmitting = state.isSubmitting,
                 onBumpChange = { vm.updateField("bump", it) },
                 onTrenchChange = { vm.updateField("trench", it) },
                 onGroundIntakeChange = { vm.updateField("ground_intake", it) },
@@ -166,8 +189,7 @@ fun ScoutScreen(
                 onEclimbLevelChange = { vm.updateField("eclimb_level", it) },
                 onNotesChange = { vm.updateField("notes", it) },
                 onSubmit = {
-                    // TODO: vm.submitData() then onFinish()
-                    onFinish()
+                    vm.submitData(onSuccess = onFinish)
                 }
             )
         }

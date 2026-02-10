@@ -26,6 +26,7 @@ fun SummaryStage(
     aclimbLevel: Int, // 0-3
     eclimbLevel: Int, // 0-3
     notes: String,
+    isSubmitting: Boolean = false,
     // Callbacks
     onBumpChange: (Boolean) -> Unit,
     onTrenchChange: (Boolean) -> Unit,
@@ -229,19 +230,41 @@ fun SummaryStage(
 
         Spacer(Modifier.height(24.dp))
 
-        // Submit button
-        Surface(
-            color = Color(0xFFEBB302),
+        // Submit button with loading state
+        Button(
+            onClick = onSubmit,
+            enabled = !isSubmitting,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Color(0xFFEBB302),
+                contentColor = Color.Black
+            ),
             shape = RoundedCornerShape(12.dp),
-            onClick = onSubmit
+            modifier = Modifier.height(56.dp)
         ) {
-            Text(
-                text = "Submit Data",
-                color = Color.Black,
-                fontWeight = FontWeight.Bold,
-                fontSize = 20.sp,
-                modifier = Modifier.padding(horizontal = 48.dp, vertical = 16.dp)
-            )
+            if (isSubmitting) {
+                Row(
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        color = Color.Black,
+                        strokeWidth = 2.dp
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        text = "Submitting...",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 20.sp
+                    )
+                }
+            } else {
+                Text(
+                    text = "Submit Data",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 20.sp
+                )
+            }
         }
 
         Spacer(Modifier.height(16.dp))
