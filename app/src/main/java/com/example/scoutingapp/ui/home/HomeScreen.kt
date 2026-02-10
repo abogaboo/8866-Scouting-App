@@ -2,14 +2,18 @@ package com.example.scoutingapp.ui.home
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import com.example.scoutingapp.data.config.Competition
+import com.example.scoutingapp.data.config.ScoutPosition
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -18,12 +22,16 @@ fun HomeScreen(
     viewModel: HomeViewModel,
     onScoutNextMatch: () -> Unit,
     onScoutManually: () -> Unit,
-    onNavigateToRoster: () -> Unit,
     onNavigateToData: () -> Unit,
 ) {
     val deviceConfig by viewModel.deviceConfig.collectAsState()
+    val error by viewModel.error.collectAsState()
+    val isLoading by viewModel.isLoading.collectAsState()
+
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
+
+    var showManualDialog by remember { mutableStateOf(false) }
 
     ModalNavigationDrawer(
         drawerState = drawerState,
@@ -41,7 +49,6 @@ fun HomeScreen(
                     selected = true,
                     onClick = {
                         scope.launch { drawerState.close() }
-                        // Already on home, so just close
                     },
                     modifier = Modifier.padding(horizontal = 12.dp)
                 )
@@ -69,23 +76,52 @@ fun HomeScreen(
                         }
                     }
                 )
+            },
+            snackbarHost = {
+                if (error != null) {
+                    Snackbar(
+                        action = {
+                            TextButton(onClick = { viewModel.clearError() }) {
+                                Text("Dismiss")
+                            }
+                        },
+                        modifier = Modifier.padding(16.dp)
+                    ) {
+                        Text(error ?: "")
+                    }
+                }
             }
         ) { padding ->
             Box(modifier = Modifier.padding(padding)) {
                 HomeScreenContent(
                     competition = deviceConfig.competition,
+                    isLoading = isLoading,
                     onChangeCompetition = viewModel::changeCompetition,
                     onScoutNextMatch = onScoutNextMatch,
-                    onScoutManually = onScoutManually
+                    onScoutManually = { showManualDialog = true }
                 )
             }
         }
+    }
+
+    if (showManualDialog) {
+        ManualScoutDialog(
+            currentCompetition = deviceConfig.competition,
+            currentPosition = deviceConfig.scoutPosition,
+            currentScouterName = deviceConfig.scoutName,
+            onDismiss = { showManualDialog = false },
+            onConfirm = { matchId, teamNumber, position, scouterName, competition ->
+                showManualDialog = false
+                // This will be called from the dialog
+            }
+        )
     }
 }
 
 @Composable
 private fun HomeScreenContent(
     competition: Competition,
+    isLoading: Boolean,
     onChangeCompetition: (Competition) -> Unit,
     onScoutNextMatch: () -> Unit,
     onScoutManually: () -> Unit
@@ -114,14 +150,23 @@ private fun HomeScreenContent(
         // Main action buttons
         Button(
             onClick = onScoutNextMatch,
-            modifier = Modifier.fillMaxWidth(0.6f)
+            modifier = Modifier.fillMaxWidth(0.6f),
+            enabled = !isLoading
         ) {
-            Text("Scout Next Match")
+            if (isLoading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(20.dp),
+                    color = MaterialTheme.colorScheme.onPrimary
+                )
+            } else {
+                Text("Scout Next Match")
+            }
         }
 
         OutlinedButton(
             onClick = onScoutManually,
-            modifier = Modifier.fillMaxWidth(0.6f)
+            modifier = Modifier.fillMaxWidth(0.6f),
+            enabled = !isLoading
         ) {
             Text("Scout Manually")
         }
@@ -150,5 +195,131 @@ private fun HomeScreenContent(
             },
             confirmButton = {}
         )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ManualScoutDialog(
+    currentCompetition: Competition,
+    currentPosition: ScoutPosition,
+    currentScouterName: String,
+    onDismiss: () -> Unit,
+    onConfirm: (matchId: Int, teamNumber: Int, position: String, scouterName: String, competition: String) -> Unit
+) {
+    var matchId by remember { mutableStateOf("") }
+    var teamNumber by remember { mutableStateOf("") }
+    var scouterName by remember { mutableStateOf(currentScouterName) }
+    var selectedPosition by remember { mutableStateOf(currentPosition) }
+    var showPositionMenu by remember { mutableStateOf(false) }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = MaterialTheme.shapes.medium,
+            tonalElevation = 8.dp
+        ) {
+            Column(
+                modifier = Modifier
+                    .padding(24.dp)
+                    .fillMaxWidth()
+            ) {
+                Text(
+                    "Scout Manually",
+                    style = MaterialTheme.typography.headlineSmall,
+                    modifier = Modifier.padding(bottom = 16.dp)
+                )
+
+                OutlinedTextField(
+                    value = matchId,
+                    onValueChange = { matchId = it },
+                    label = { Text("Match Number") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Spacer(Modifier.height(8.dp))
+
+                OutlinedTextField(
+                    value = teamNumber,
+                    onValueChange = { teamNumber = it },
+                    label = { Text("Team Number") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Spacer(Modifier.height(8.dp))
+
+                // Position selector
+                ExposedDropdownMenuBox(
+                    expanded = showPositionMenu,
+                    onExpandedChange = { showPositionMenu = it }
+                ) {
+                    OutlinedTextField(
+                        value = selectedPosition.name.replace("_", " "),
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Position") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = showPositionMenu) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .menuAnchor()
+                    )
+
+                    ExposedDropdownMenu(
+                        expanded = showPositionMenu,
+                        onDismissRequest = { showPositionMenu = false }
+                    ) {
+                        ScoutPosition.values().forEach { position ->
+                            DropdownMenuItem(
+                                text = { Text(position.name.replace("_", " ")) },
+                                onClick = {
+                                    selectedPosition = position
+                                    showPositionMenu = false
+                                }
+                            )
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(8.dp))
+
+                OutlinedTextField(
+                    value = scouterName,
+                    onValueChange = { scouterName = it },
+                    label = { Text("Scouter Name") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Spacer(Modifier.height(16.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    TextButton(onClick = onDismiss) {
+                        Text("Cancel")
+                    }
+
+                    Spacer(Modifier.width(8.dp))
+
+                    Button(
+                        onClick = {
+                            val match = matchId.toIntOrNull()
+                            val team = teamNumber.toIntOrNull()
+
+                            if (match != null && team != null && scouterName.isNotBlank()) {
+                                val positionLabel = selectedPosition.name.replace("_", " ")
+                                onConfirm(match, team, positionLabel, scouterName, currentCompetition.key)
+                            }
+                        },
+                        enabled = matchId.toIntOrNull() != null &&
+                                teamNumber.toIntOrNull() != null &&
+                                scouterName.isNotBlank()
+                    ) {
+                        Text("Start Scouting")
+                    }
+                }
+            }
+        }
     }
 }
