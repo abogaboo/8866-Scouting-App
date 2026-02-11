@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.scoutingapp.data.config.Competition
 import com.example.scoutingapp.data.config.ScoutPosition
 import com.example.scoutingapp.domain.TableResolver
 import io.github.jan.supabase.SupabaseClient
@@ -276,9 +277,7 @@ class ScoutViewModel(
 
                 // Get the correct table name
                 val competitionKey = uiState.competition
-                val competition = com.example.scoutingapp.data.config.Competition.values()
-                    .firstOrNull { it.key == competitionKey }
-                    ?: throw IllegalArgumentException("Invalid competition: $competitionKey")
+                val competition = Competition(competitionKey, "")
 
                 val tableName = TableResolver.data(competition, scoutPosition)
 

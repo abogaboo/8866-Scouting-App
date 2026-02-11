@@ -28,7 +28,7 @@ data class ManualScoutState(
     val scouterName: String = "",
     val selectedPosition: ScoutPosition? = null,
     val defaultPosition: ScoutPosition = ScoutPosition.RED_1,
-    val competition: Competition = Competition.DALTON,
+    val competition: Competition? = null,
     val isValidating: Boolean = false,
     val isAlreadyScouted: Boolean = false,
     val canSubmit: Boolean = false
@@ -47,7 +47,8 @@ class ManualScoutViewModel(
             configStore.configFlow.collect { config ->
                 _state.value = _state.value.copy(
                     defaultPosition = config.scoutPosition,
-                    competition = config.competition
+                    competition = config.competition,
+                    scouterName = config.scoutName
                 )
             }
         }
@@ -78,14 +79,15 @@ class ManualScoutViewModel(
         val matchId = state.matchId.toIntOrNull()
         val teamNumber = state.teamNumber.toIntOrNull()
         val position = state.selectedPosition ?: state.defaultPosition
+        val competition = state.competition
 
-        if (matchId != null && teamNumber != null && state.scouterName.isNotBlank()) {
+        if (matchId != null && teamNumber != null && state.scouterName.isNotBlank() && competition != null) {
             // Check if already scouted
             viewModelScope.launch {
                 _state.value = _state.value.copy(isValidating = true)
 
                 val isAlreadyScouted = matchRepository.isMatchScouted(
-                    competition = state.competition,
+                    competition = competition,
                     position = position,
                     matchId = matchId
                 )
@@ -153,6 +155,14 @@ fun ManualScoutScreen(
                 text = "Enter Match Information",
                 style = MaterialTheme.typography.headlineSmall
             )
+
+            state.competition?.let {
+                Text(
+                    text = "Competition: ${it.displayName}",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
 
             OutlinedTextField(
                 value = state.matchId,
@@ -231,19 +241,20 @@ fun ManualScoutScreen(
             // Submit button
             Button(
                 onClick = {
+                    val competition = state.competition ?: return@Button
                     val matchId = state.matchId.toInt()
                     val teamNumber = state.teamNumber.toInt()
                     val position = state.selectedPosition ?: state.defaultPosition
 
                     onNavigateToScout(
-                        state.competition.key,
+                        competition.key,
                         matchId,
                         teamNumber,
                         position.toLabel(),
                         state.scouterName
                     )
                 },
-                enabled = state.canSubmit && !state.isValidating,
+                enabled = state.canSubmit && !state.isValidating && state.competition != null,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 if (state.isValidating) {
