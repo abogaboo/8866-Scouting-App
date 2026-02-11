@@ -102,12 +102,6 @@ fun ShiftStage(
                  modifier = Modifier.fillMaxSize(),
                  contentScale = ContentScale.Fit
             )
-
-            Text(
-                "Field Layout",
-                color = Color.LightGray,
-                style = MaterialTheme.typography.titleMedium
-            )
         }
 
         Spacer(Modifier.height(24.dp))
