@@ -43,6 +43,7 @@ fun EndgameStage(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
+            @Suppress("ControlFlowWithEmptyBody")
             Text(
                 text = "$teamNumber",
                 color = Color.White,

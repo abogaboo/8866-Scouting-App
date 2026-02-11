@@ -14,6 +14,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.scoutingapp.R
 
 @Composable
 fun StartStage(
@@ -107,18 +108,11 @@ fun StartStage(
                 .background(Color(0xFF2B2B2B), RoundedCornerShape(8.dp)),
             contentAlignment = Alignment.Center
         ) {
-            // TODO: Uncomment when you add field_layout.png to drawable
-            // Image(
-            //     painter = painterResource(id = R.drawable.field_layout),
-            //     contentDescription = "Field",
-            //     modifier = Modifier.fillMaxSize(),
-            //     contentScale = ContentScale.Fit
-            // )
-
-            Text(
-                "Field Layout",
-                color = Color.LightGray,
-                style = MaterialTheme.typography.titleMedium
+            Image(
+                painter = painterResource(id = R.drawable.field_layout),
+                contentDescription = "Field",
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Fit
             )
         }
 
