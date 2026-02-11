@@ -14,6 +14,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.scoutingapp.R
 
 @Composable
 fun ShiftStage(
@@ -95,13 +96,12 @@ fun ShiftStage(
                 .background(Color(0xFF2B2B2B), RoundedCornerShape(8.dp)),
             contentAlignment = Alignment.Center
         ) {
-            // TODO: Uncomment when field_layout.png added
-            // Image(
-            //     painter = painterResource(id = R.drawable.field_layout),
-            //     contentDescription = "Field",
-            //     modifier = Modifier.fillMaxSize(),
-            //     contentScale = ContentScale.Fit
-            // )
+            Image(
+                 painter = painterResource(id = R.drawable.field_layout),
+                 contentDescription = "Field",
+                 modifier = Modifier.fillMaxSize(),
+                 contentScale = ContentScale.Fit
+            )
 
             Text(
                 "Field Layout",
