@@ -153,7 +153,7 @@ class DataViewModel(
     }
 }
 
-/* -------------------- SupabaseRepository (WIRE THIS WHEN READY) --------------------
+/* -------------------- SupabaseRepository --------------------
 
 import com.example.scoutingapp.supabase.SupabaseClientProvider
 import com.example.scoutingapp.domain.TableResolver

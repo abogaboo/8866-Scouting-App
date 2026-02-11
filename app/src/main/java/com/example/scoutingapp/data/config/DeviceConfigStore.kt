@@ -1,4 +1,3 @@
-
 package com.example.scoutingapp.data.config
 
 import android.content.Context
@@ -14,7 +13,7 @@ class DeviceConfigStore(private val context: Context) {
     private object Keys {
         val COMPETITION = stringPreferencesKey("competition")
         val POSITION = stringPreferencesKey("scout_position")
-        val SCOUT_NAME = stringPreferencesKey("scout_name")
+        val SETUP_COMPLETE = booleanPreferencesKey("setup_complete")
     }
 
     val configFlow: Flow<DeviceConfig> =
@@ -26,7 +25,7 @@ class DeviceConfigStore(private val context: Context) {
                 scoutPosition = ScoutPosition.valueOf(
                     prefs[Keys.POSITION] ?: ScoutPosition.RED_1.name
                 ),
-                scoutName = prefs[Keys.SCOUT_NAME] ?: ""
+                setupComplete = prefs[Keys.SETUP_COMPLETE] ?: false
             )
         }
 
@@ -36,15 +35,17 @@ class DeviceConfigStore(private val context: Context) {
         }
     }
 
-    suspend fun updateScoutName(name: String) {
-        context.dataStore.edit { prefs ->
-            prefs[Keys.SCOUT_NAME] = name
-        }
-    }
-
     suspend fun updateScoutPosition(position: ScoutPosition) {
         context.dataStore.edit { prefs ->
             prefs[Keys.POSITION] = position.name
+        }
+    }
+
+    suspend fun completeSetup(position: ScoutPosition, competition: Competition = Competition.DALTON) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.POSITION] = position.name
+            prefs[Keys.COMPETITION] = competition.name
+            prefs[Keys.SETUP_COMPLETE] = true
         }
     }
 }
