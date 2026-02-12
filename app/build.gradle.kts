@@ -67,7 +67,7 @@ dependencies {
     
     implementation(platform(libs.supabase.bom))
     implementation(libs.supabase.postgrest)
-    implementation(libs.ktor.android)
+    implementation(libs.ktor.okhttp)
     implementation(libs.serialization.json)
 
     implementation("androidx.navigation:navigation-compose:2.7.7")
