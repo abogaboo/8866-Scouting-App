@@ -3,8 +3,6 @@ package com.example.scoutingapp.data.supabase
 import com.example.scoutingapp.BuildConfig
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.postgrest.Postgrest
-import io.github.jan.supabase.postgrest.from
-import kotlinx.serialization.Serializable
 
 object SupabaseClientProvider {
 

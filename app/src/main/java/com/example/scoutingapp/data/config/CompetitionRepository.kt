@@ -1,9 +1,9 @@
 package com.example.scoutingapp.data.config
 
+import android.util.Log
 import com.example.scoutingapp.data.supabase.SupabaseClientProvider
 import io.github.jan.supabase.postgrest.from
 import kotlinx.serialization.Serializable
-import android.util.Log
 
 @Serializable
 data class CompetitionDto(

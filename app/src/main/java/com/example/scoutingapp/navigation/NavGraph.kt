@@ -1,21 +1,21 @@
 package com.example.scoutingapp.navigation
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
-import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
-import androidx.navigation.compose.*
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.scoutingapp.data.config.DeviceConfigStore
 import com.example.scoutingapp.data.supabase.SupabaseClientProvider
-import com.example.scoutingapp.ui.home.HomeScreen
-import com.example.scoutingapp.ui.scout.ScoutScreen
-import com.example.scoutingapp.ui.home.HomeViewModel
-import com.example.scoutingapp.ui.scout.ScoutViewModel
 import com.example.scoutingapp.ui.data.DataScreen
+import com.example.scoutingapp.ui.home.HomeScreen
+import com.example.scoutingapp.ui.home.HomeViewModel
+import com.example.scoutingapp.ui.scout.ScoutScreen
 
 @Composable
 fun AppNavGraph(

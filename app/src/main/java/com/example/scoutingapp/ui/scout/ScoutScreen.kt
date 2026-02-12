@@ -5,10 +5,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.scoutingapp.data.supabase.SupabaseClientProvider
-import com.example.scoutingapp.ui.scout.components.*
+import com.example.scoutingapp.ui.scout.components.AutoStage
+import com.example.scoutingapp.ui.scout.components.EndgameStage
+import com.example.scoutingapp.ui.scout.components.ShiftStage
+import com.example.scoutingapp.ui.scout.components.StartStage
+import com.example.scoutingapp.ui.scout.components.SummaryStage
 
 @Composable
 fun ScoutScreen(
