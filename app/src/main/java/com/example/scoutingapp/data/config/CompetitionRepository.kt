@@ -3,6 +3,7 @@ package com.example.scoutingapp.data.config
 import com.example.scoutingapp.data.supabase.SupabaseClientProvider
 import io.github.jan.supabase.postgrest.from
 import kotlinx.serialization.Serializable
+import android.util.Log
 
 @Serializable
 data class CompetitionDto(
@@ -22,11 +23,12 @@ class CompetitionRepository(
 
             dtos.map { Competition(it.key, it.display_name) }
         } catch (e: Exception) {
-// Fallback to defaults if fetch fails
+
+            Log.e("CompetitionRepo", "Failed to fetch competitions: ${e.message}", e)
             listOf(
-                Competition("dalton", "Dalton"),
-                Competition("albany", "Albany"),
-                Competition("dcmp", "DCMP")
+                Competition("dalton", "Error: Dalton"),
+                Competition("albany", "Error: Albany"),
+                Competition("dcmp", "Error: DCMP")
             )
         }
     }
