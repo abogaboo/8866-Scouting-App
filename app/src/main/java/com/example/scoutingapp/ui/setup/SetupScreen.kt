@@ -20,25 +20,28 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.scoutingapp.data.config.DeviceConfigStore
 import com.example.scoutingapp.data.config.ScoutPosition
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SetupScreen(
-    onSetupComplete: (ScoutPosition) -> Unit
+    configStore: DeviceConfigStore,
+    onSetupComplete: () -> Unit
 ) {
     var selectedPosition by remember { mutableStateOf<ScoutPosition?>(null) }
+    val scope = rememberCoroutineScope()
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("First Time Setup") }
-            )
+            TopAppBar(title = { Text("First Time Setup") })
         }
     ) { padding ->
         Column(
@@ -63,7 +66,6 @@ fun SetupScreen(
 
             Spacer(Modifier.height(16.dp))
 
-            // Red Alliance
             Text(
                 text = "Red Alliance",
                 style = MaterialTheme.typography.titleMedium,
@@ -74,22 +76,19 @@ fun SetupScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 PositionButton(
-                    label = "Red 1",
-                    position = ScoutPosition.RED_1,
+                    label = "Red 1", position = ScoutPosition.RED_1,
                     selected = selectedPosition == ScoutPosition.RED_1,
                     onClick = { selectedPosition = ScoutPosition.RED_1 },
                     modifier = Modifier.weight(1f)
                 )
                 PositionButton(
-                    label = "Red 2",
-                    position = ScoutPosition.RED_2,
+                    label = "Red 2", position = ScoutPosition.RED_2,
                     selected = selectedPosition == ScoutPosition.RED_2,
                     onClick = { selectedPosition = ScoutPosition.RED_2 },
                     modifier = Modifier.weight(1f)
                 )
                 PositionButton(
-                    label = "Red 3",
-                    position = ScoutPosition.RED_3,
+                    label = "Red 3", position = ScoutPosition.RED_3,
                     selected = selectedPosition == ScoutPosition.RED_3,
                     onClick = { selectedPosition = ScoutPosition.RED_3 },
                     modifier = Modifier.weight(1f)
@@ -98,7 +97,6 @@ fun SetupScreen(
 
             Spacer(Modifier.height(8.dp))
 
-            // Blue Alliance
             Text(
                 text = "Blue Alliance",
                 style = MaterialTheme.typography.titleMedium,
@@ -109,22 +107,19 @@ fun SetupScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 PositionButton(
-                    label = "Blue 1",
-                    position = ScoutPosition.BLUE_1,
+                    label = "Blue 1", position = ScoutPosition.BLUE_1,
                     selected = selectedPosition == ScoutPosition.BLUE_1,
                     onClick = { selectedPosition = ScoutPosition.BLUE_1 },
                     modifier = Modifier.weight(1f)
                 )
                 PositionButton(
-                    label = "Blue 2",
-                    position = ScoutPosition.BLUE_2,
+                    label = "Blue 2", position = ScoutPosition.BLUE_2,
                     selected = selectedPosition == ScoutPosition.BLUE_2,
                     onClick = { selectedPosition = ScoutPosition.BLUE_2 },
                     modifier = Modifier.weight(1f)
                 )
                 PositionButton(
-                    label = "Blue 3",
-                    position = ScoutPosition.BLUE_3,
+                    label = "Blue 3", position = ScoutPosition.BLUE_3,
                     selected = selectedPosition == ScoutPosition.BLUE_3,
                     onClick = { selectedPosition = ScoutPosition.BLUE_3 },
                     modifier = Modifier.weight(1f)
@@ -134,7 +129,14 @@ fun SetupScreen(
             Spacer(Modifier.height(32.dp))
 
             Button(
-                onClick = { selectedPosition?.let(onSetupComplete) },
+                onClick = {
+                    selectedPosition?.let { pos ->
+                        scope.launch {
+                            configStore.completeSetup(pos)
+                            onSetupComplete()
+                        }
+                    }
+                },
                 enabled = selectedPosition != null,
                 modifier = Modifier.fillMaxWidth(0.6f)
             ) {
