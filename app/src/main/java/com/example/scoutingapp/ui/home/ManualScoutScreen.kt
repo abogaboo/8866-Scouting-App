@@ -39,6 +39,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.scoutingapp.data.config.Competition
 import com.example.scoutingapp.data.config.DeviceConfigStore
 import com.example.scoutingapp.data.config.ScoutPosition
+import com.example.scoutingapp.data.config.toLabel
 import com.example.scoutingapp.data.repository.MatchRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -305,13 +306,4 @@ private fun PositionChip(
         onClick = { onSelect(position) },
         label = { Text(label) }
     )
-}
-
-private fun ScoutPosition.toLabel(): String = when (this) {
-    ScoutPosition.RED_1 -> "Red 1"
-    ScoutPosition.RED_2 -> "Red 2"
-    ScoutPosition.RED_3 -> "Red 3"
-    ScoutPosition.BLUE_1 -> "Blue 1"
-    ScoutPosition.BLUE_2 -> "Blue 2"
-    ScoutPosition.BLUE_3 -> "Blue 3"
 }
