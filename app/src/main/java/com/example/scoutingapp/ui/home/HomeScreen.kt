@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.AlertDialog
@@ -53,26 +54,35 @@ fun HomeScreen(
     val deviceConfig by viewModel.deviceConfig.collectAsState()
     val availableCompetitions by viewModel.availableCompetitions.collectAsState()
     val competitionsLoading by viewModel.competitionsLoading.collectAsState()
+    val nextMatchLoading by viewModel.nextMatchLoading.collectAsState()
+    val nextMatchError by viewModel.nextMatchError.collectAsState()
+
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
+
+// Show error dialog if next-match lookup fails
+    nextMatchError?.let { error ->
+        AlertDialog(
+            onDismissRequest = { viewModel.clearNextMatchError() },
+            title = { Text("Could not find next match") },
+            text = { Text(error) },
+            confirmButton = {
+                TextButton(onClick = { viewModel.clearNextMatchError() }) { Text("OK") }
+            }
+        )
+    }
 
     ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {
             ModalDrawerSheet {
                 Spacer(Modifier.height(16.dp))
-                Text(
-                    "Menu",
-                    modifier = Modifier.padding(16.dp),
-                    style = MaterialTheme.typography.titleLarge
-                )
+                Text("Menu", modifier = Modifier.padding(16.dp), style = MaterialTheme.typography.titleLarge)
                 HorizontalDivider()
                 NavigationDrawerItem(
                     label = { Text("Scout") },
                     selected = true,
-                    onClick = {
-                        scope.launch { drawerState.close() }
-                    },
+                    onClick = { scope.launch { drawerState.close() } },
                     modifier = Modifier.padding(horizontal = 12.dp)
                 )
                 NavigationDrawerItem(
@@ -106,6 +116,7 @@ fun HomeScreen(
                     competition = deviceConfig.competition,
                     availableCompetitions = availableCompetitions,
                     competitionsLoading = competitionsLoading,
+                    nextMatchLoading = nextMatchLoading,
                     onChangeCompetition = viewModel::changeCompetition,
                     onRefreshCompetitions = viewModel::loadCompetitions,
                     onScoutNextMatch = onScoutNextMatch,
@@ -121,6 +132,7 @@ private fun HomeScreenContent(
     competition: Competition,
     availableCompetitions: List<Competition>,
     competitionsLoading: Boolean,
+    nextMatchLoading: Boolean,
     onChangeCompetition: (Competition) -> Unit,
     onRefreshCompetitions: () -> Unit,
     onScoutNextMatch: () -> Unit,
@@ -135,24 +147,26 @@ private fun HomeScreenContent(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically)
     ) {
-// Competition display
-        Text(
-            text = competition.displayName,
-            style = MaterialTheme.typography.headlineMedium
-        )
+        Text(text = competition.displayName, style = MaterialTheme.typography.headlineMedium)
 
-        TextButton(onClick = { showDialog = true }) {
-            Text("Change Competition")
-        }
+        TextButton(onClick = { showDialog = true }) { Text("Change Competition") }
 
         Spacer(Modifier.height(24.dp))
 
-// Main action buttons
         Button(
             onClick = onScoutNextMatch,
+            enabled = !nextMatchLoading,
             modifier = Modifier.fillMaxWidth(0.6f)
         ) {
-            Text("Scout Next Match")
+            if (nextMatchLoading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    strokeWidth = 2.dp,
+                    color = MaterialTheme.colorScheme.onPrimary
+                )
+            } else {
+                Text("Scout Next Match")
+            }
         }
 
         OutlinedButton(
@@ -163,7 +177,6 @@ private fun HomeScreenContent(
         }
     }
 
-// Competition selection dialog
     if (showDialog) {
         AlertDialog(
             onDismissRequest = { showDialog = false },
@@ -172,19 +185,13 @@ private fun HomeScreenContent(
                 Column {
                     if (competitionsLoading) {
                         Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(24.dp),
+                            modifier = Modifier.fillMaxWidth().padding(24.dp),
                             contentAlignment = Alignment.Center
-                        ) {
-                            CircularProgressIndicator()
-                        }
+                        ) { CircularProgressIndicator() }
                     } else if (availableCompetitions.isEmpty()) {
                         Text("No competitions available")
                         Spacer(Modifier.height(8.dp))
-                        TextButton(onClick = onRefreshCompetitions) {
-                            Text("Retry")
-                        }
+                        TextButton(onClick = onRefreshCompetitions) { Text("Retry") }
                     } else {
                         availableCompetitions.forEach { comp ->
                             Text(
