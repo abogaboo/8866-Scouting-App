@@ -1,25 +1,15 @@
+// app/src/main/java/com/example/scoutingapp/ui/scout/components/StartStage.kt
+
 package com.example.scoutingapp.ui.scout.components
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -36,12 +26,15 @@ fun StartStage(
     matchId: Int,
     positionLabel: String,
     clockText: String,
-    initialPreload: Boolean,
-    initialOnField: Boolean,
+    initialPreload: Boolean?,
+    initialOnField: Boolean?,
     onPlay: (preload: Boolean, onField: Boolean) -> Unit
 ) {
+// null = nothing selected yet
     var preload by remember { mutableStateOf(initialPreload) }
     var onField by remember { mutableStateOf(initialOnField) }
+
+    val bothSelected = preload != null && onField != null
 
     val isRed = positionLabel.startsWith("Red", ignoreCase = true)
     val allianceColor = if (isRed) Color(0xFFDC143C) else Color(0xFF1E90FF)
@@ -53,7 +46,7 @@ fun StartStage(
             .padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Top bar
+// Top bar
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -65,11 +58,7 @@ fun StartStage(
                 fontSize = 32.sp,
                 fontWeight = FontWeight.Bold
             )
-
-            Surface(
-                color = allianceColor,
-                shape = RoundedCornerShape(8.dp)
-            ) {
+            Surface(color = allianceColor, shape = RoundedCornerShape(8.dp)) {
                 Text(
                     text = positionLabel,
                     color = Color.White,
@@ -77,11 +66,7 @@ fun StartStage(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                 )
             }
-
-            Surface(
-                color = Color(0xFFEBB302),
-                shape = RoundedCornerShape(8.dp)
-            ) {
+            Surface(color = Color(0xFFEBB302), shape = RoundedCornerShape(8.dp)) {
                 Text(
                     text = "Quals $matchId - Start",
                     color = Color.Black,
@@ -90,14 +75,17 @@ fun StartStage(
                 )
             }
 
+// Play button — disabled until both selectors are chosen
             Surface(
-                color = Color(0xFFEBB302),
+                color = if (bothSelected) Color(0xFFEBB302) else Color(0xFF6B6B6B),
                 shape = RoundedCornerShape(8.dp),
-                onClick = { onPlay(preload, onField) }
+                onClick = {
+                    if (bothSelected) onPlay(preload!!, onField!!)
+                }
             ) {
                 Text(
                     text = "▶",
-                    color = Color.Black,
+                    color = if (bothSelected) Color.Black else Color(0xFF9E9E9E),
                     fontSize = 24.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
@@ -114,7 +102,7 @@ fun StartStage(
 
         Spacer(Modifier.height(24.dp))
 
-        // Field view
+// Field view
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -132,7 +120,7 @@ fun StartStage(
 
         Spacer(Modifier.height(24.dp))
 
-        // Bottom controls
+// Bottom controls
         Row(
             horizontalArrangement = Arrangement.spacedBy(48.dp, Alignment.CenterHorizontally),
             modifier = Modifier.fillMaxWidth(),
@@ -140,13 +128,12 @@ fun StartStage(
         ) {
             StartStageYesNoSelector(
                 label = "Fuel Preload",
-                value = preload,
+                value = preload, // nullable
                 onChange = { preload = it }
             )
-
             StartStageYesNoSelector(
                 label = "On Field",
-                value = onField,
+                value = onField, // nullable
                 onChange = { onField = it }
             )
         }
@@ -158,9 +145,27 @@ fun StartStage(
 @Composable
 private fun StartStageYesNoSelector(
     label: String,
-    value: Boolean,
+    value: Boolean?, // null = nothing selected
     onChange: (Boolean) -> Unit
 ) {
+// Color logic:
+// null → both buttons grey
+// true → Yes = yellow, No = grey
+// false → Yes = grey, No = yellow
+
+    val yesColor = when (value) {
+        true -> Color(0xFFEBB302) // yellow = selected
+        false -> Color(0xFF6B6B6B) // grey = not selected
+        null -> Color(0xFF6B6B6B) // grey = nothing chosen yet
+    }
+    val noColor = when (value) {
+        false -> Color(0xFFEBB302) // yellow = selected
+        true -> Color(0xFF6B6B6B) // grey = not selected
+        null -> Color(0xFF6B6B6B) // grey = nothing chosen yet
+    }
+    val yesTextColor = if (value == true) Color.Black else Color.White
+    val noTextColor = if (value == false) Color.Black else Color.White
+
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -173,25 +178,25 @@ private fun StartStageYesNoSelector(
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Surface(
-                color = if (value) Color(0xFFEBB302) else Color(0xFF6B6B6B),
+                color = yesColor,
                 shape = RoundedCornerShape(8.dp),
                 onClick = { onChange(true) }
             ) {
                 Text(
                     text = "Yes",
-                    color = if (value) Color.Black else Color.White,
+                    color = yesTextColor,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
                 )
             }
             Surface(
-                color = if (!value) Color(0xFF6B6B6B) else Color(0xFF3E3E3E),
+                color = noColor,
                 shape = RoundedCornerShape(8.dp),
                 onClick = { onChange(false) }
             ) {
                 Text(
                     text = "No",
-                    color = Color.White,
+                    color = noTextColor,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
                 )

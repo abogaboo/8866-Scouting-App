@@ -61,8 +61,8 @@ fun ScoutScreen(
                 matchId = state.matchId,
                 positionLabel = state.positionLabel,
                 clockText = vm.formatClock(),
-                initialPreload = (state.data["preload"] as? Boolean) ?: false,
-                initialOnField = (state.data["on_field"] as? Boolean) ?: true,
+                initialPreload = state.data["preload"] as? Boolean,
+                initialOnField = state.data["on_field"] as? Boolean,
                 onPlay = { preload, onField ->
                     vm.onPlayFromStart(preload, onField)
                 }
