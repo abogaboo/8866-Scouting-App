@@ -32,7 +32,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.scoutingapp.R
-import com.example.scoutingapp.ui.scout.Alliance
 import kotlinx.coroutines.delay
 
 @Composable
@@ -44,9 +43,7 @@ fun AutoStage(
     intakeTotalMs: Long,
     shootTotalMs: Long,
     defendTotalMs: Long,
-    onTimeUpdate: (action: String, additionalMs: Long) -> Unit,
-    autoWinner: Alliance?,
-    onPickWinner: (Alliance) -> Unit
+    onTimeUpdate: (action: String, additionalMs: Long) -> Unit
 ) {
     val isRed = positionLabel.startsWith("Red", ignoreCase = true)
     val allianceColor = if (isRed) Color(0xFFDC143C) else Color(0xFF1E90FF)
@@ -58,7 +55,7 @@ fun AutoStage(
             .padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Top bar
+// Top bar
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -105,7 +102,7 @@ fun AutoStage(
 
         Spacer(Modifier.height(24.dp))
 
-        // Field view
+// Field view
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -113,17 +110,17 @@ fun AutoStage(
                 .background(Color(0xFF2B2B2B), RoundedCornerShape(8.dp)),
             contentAlignment = Alignment.Center
         ) {
-             Image(
-                 painter = painterResource(id = R.drawable.field_layout),
-                 contentDescription = "Field",
-                 modifier = Modifier.fillMaxSize(),
-                 contentScale = ContentScale.Fit
-             )
+            Image(
+                painter = painterResource(id = R.drawable.field_layout),
+                contentDescription = "Field",
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Fit
+            )
         }
 
         Spacer(Modifier.height(24.dp))
 
-        // Action buttons (hold to track time)
+// Action buttons (hold to track time)
         Row(
             horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
             modifier = Modifier.fillMaxWidth(),
@@ -153,45 +150,6 @@ fun AutoStage(
         }
 
         Spacer(Modifier.height(16.dp))
-
-        // Auto winner selection
-        if (autoWinner == null) {
-            Text(
-                text = "Who won auto?",
-                color = Color.White,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally)) {
-                Surface(
-                    color = Color(0xFFDC143C),
-                    shape = RoundedCornerShape(12.dp),
-                    onClick = { onPickWinner(Alliance.RED) }
-                ) {
-                    Text(
-                        text = "Red",
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 18.sp,
-                        modifier = Modifier.padding(horizontal = 32.dp, vertical = 12.dp)
-                    )
-                }
-                Surface(
-                    color = Color(0xFF1E90FF),
-                    shape = RoundedCornerShape(12.dp),
-                    onClick = { onPickWinner(Alliance.BLUE) }
-                ) {
-                    Text(
-                        text = "Blue",
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 18.sp,
-                        modifier = Modifier.padding(horizontal = 32.dp, vertical = 12.dp)
-                    )
-                }
-            }
-        }
     }
 }
 
@@ -212,7 +170,6 @@ fun HoldTimerButton(
             while (isPressed) {
                 delay(100)
             }
-            // When released, calculate elapsed time
             val elapsed = System.currentTimeMillis() - startTime
             onTimeUpdate(elapsed)
         }

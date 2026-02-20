@@ -44,7 +44,7 @@ data class ScoutUiState(
     // Timer
     val isClockRunning: Boolean = false,
     val elapsedSec: Int = 0,
-    val totalDurationSec: Int = 150,
+    val totalDurationSec: Int = 160,
     val error: String? = null,
 
     // Submission state
@@ -66,7 +66,7 @@ class ScoutViewModel(
         PhaseWindow(ScoutStage.Shift2,      55,  80),
         PhaseWindow(ScoutStage.Shift3,      80,  105),
         PhaseWindow(ScoutStage.Shift4,      105, 130),
-        PhaseWindow(ScoutStage.Endgame,     130, 150)
+        PhaseWindow(ScoutStage.Endgame,     130, 160)
     )
 
     var uiState by mutableStateOf(ScoutUiState())
@@ -130,7 +130,7 @@ class ScoutViewModel(
                 "avg_shoot" to 0.0,
                 "avg_defend" to 0.0
             ),
-            totalDurationSec = 150
+            totalDurationSec = 160
         )
     }
 
@@ -165,9 +165,13 @@ class ScoutViewModel(
         val won = (winner == uiState.deviceAlliance)
         updateField("won_auto", won)
 
+        // Resolve the correct stage based on how much time has elapsed while the screen was shown
+        val correctStage = stageForSecond(uiState.elapsedSec)
+
         uiState = uiState.copy(
             autoWinner = winner,
-            activeShifts = activeShiftsFor(uiState.deviceAlliance, winner)
+            activeShifts = activeShiftsFor(uiState.deviceAlliance, winner),
+            stage = correctStage
         )
     }
 
@@ -179,18 +183,13 @@ class ScoutViewModel(
     }
 
     private fun calculateAverages() {
-        // Combine all intake times
         val intakeActions = listOf("auto_intake", "s1_intake", "s2_intake", "s3_intake", "s4_intake", "end_intake")
         val shootActions = listOf("auto_shoot", "s1_shoot", "s2_shoot", "s3_shoot", "s4_shoot", "end_shoot")
         val defendActions = listOf("auto_defend", "s1_defend", "s2_defend", "s3_defend", "s4_defend", "end_defend")
 
-        val avgIntake = calculateAvgTime(intakeActions)
-        val avgShoot = calculateAvgTime(shootActions)
-        val avgDefend = calculateAvgTime(defendActions)
-
-        updateField("avg_intake", avgIntake)
-        updateField("avg_shoot", avgShoot)
-        updateField("avg_defend", avgDefend)
+        updateField("avg_intake", calculateAvgTime(intakeActions))
+        updateField("avg_shoot", calculateAvgTime(shootActions))
+        updateField("avg_defend", calculateAvgTime(defendActions))
     }
 
     private fun calculateAvgTime(actions: List<String>): Double {
@@ -203,7 +202,7 @@ class ScoutViewModel(
         }
 
         return if (totalCount > 0) {
-            (totalMs.toDouble() / totalCount) / 1000.0 // Convert to seconds
+            (totalMs.toDouble() / totalCount) / 1000.0
         } else {
             0.0
         }
@@ -231,10 +230,30 @@ class ScoutViewModel(
                 val elapsed = ((SystemClock.elapsedRealtime() - startMillis) / 1000L).toInt()
                 val bounded = min(elapsed, uiState.totalDurationSec)
 
+                val currentStage = uiState.stage
                 val nextStage = stageForSecond(bounded)
-                if (uiState.stage != nextStage && uiState.stage != ScoutStage.Start) {
-                    withContext(Dispatchers.Main) {
-                        uiState = uiState.copy(stage = nextStage)
+                val autoWinnerPicked = uiState.autoWinner != null
+
+                when {
+                    // Blocked: winner not picked yet — hold on AutoWinnerScreen
+                    currentStage == ScoutStage.AutoWinnerScreen && !autoWinnerPicked -> {
+                        // Do not advance stage; just update the clock
+                    }
+
+                    // Trigger: Auto period has ended and winner hasn't been picked yet
+                    currentStage == ScoutStage.Auto && nextStage != ScoutStage.Auto && !autoWinnerPicked -> {
+                        withContext(Dispatchers.Main) {
+                            uiState = uiState.copy(stage = ScoutStage.AutoWinnerScreen)
+                        }
+                    }
+
+                    // Normal advancement — never auto-advance INTO AutoWinnerScreen
+                    currentStage != nextStage
+                            && currentStage != ScoutStage.Start
+                            && nextStage != ScoutStage.AutoWinnerScreen -> {
+                        withContext(Dispatchers.Main) {
+                            uiState = uiState.copy(stage = nextStage)
+                        }
                     }
                 }
 
@@ -269,28 +288,16 @@ class ScoutViewModel(
             try {
                 uiState = uiState.copy(isSubmitting = true, submitError = null)
 
-                // Calculate averages before submission
                 calculateAverages()
 
-                // Convert position label to ScoutPosition
                 val scoutPosition = parsePositionLabel(uiState.positionLabel)
-
-                // Get the correct table name
-                val competitionKey = uiState.competition
-                val competition = Competition(competitionKey, "")
-
+                val competition = Competition(uiState.competition, "")
                 val tableName = TableResolver.data(competition, scoutPosition)
 
-                // Insert data into Supabase
-                supabase.from(tableName)
-                    .insert(uiState.data)
+                supabase.from(tableName).insert(uiState.data)
 
-                uiState = uiState.copy(
-                    isSubmitting = false,
-                    submitSuccess = true
-                )
+                uiState = uiState.copy(isSubmitting = false, submitSuccess = true)
 
-                // Call success callback after brief delay to show success state
                 delay(500)
                 onSuccess()
 
@@ -318,6 +325,7 @@ class ScoutViewModel(
     fun clearSubmitError() {
         uiState = uiState.copy(submitError = null)
     }
+
     companion object {
         fun factory(supabase: SupabaseClient): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {

@@ -8,6 +8,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.scoutingapp.data.supabase.SupabaseClientProvider
 import com.example.scoutingapp.ui.scout.components.AutoStage
+import com.example.scoutingapp.ui.scout.components.AutoWinnerScreen
 import com.example.scoutingapp.ui.scout.components.EndgameStage
 import com.example.scoutingapp.ui.scout.components.ShiftStage
 import com.example.scoutingapp.ui.scout.components.StartStage
@@ -39,7 +40,7 @@ fun ScoutScreen(
 
     val state = vm.uiState
 
-    // Show error dialog if submission failed
+// Show error dialog if submission failed
     if (state.submitError != null) {
         AlertDialog(
             onDismissRequest = { vm.clearSubmitError() },
@@ -77,19 +78,33 @@ fun ScoutScreen(
                 intakeTotalMs = state.timeTotals["auto_intake"] ?: 0L,
                 shootTotalMs = state.timeTotals["auto_shoot"] ?: 0L,
                 defendTotalMs = state.timeTotals["auto_defend"] ?: 0L,
-                onTimeUpdate = { action, ms -> vm.addTime(action, ms) },
-                autoWinner = state.autoWinner,
-                onPickWinner = { winner -> vm.setAutoWinner(winner) }
+                onTimeUpdate = { action, ms -> vm.addTime(action, ms) }
             )
         }
 
         is ScoutStage.AutoWinnerScreen -> {
-            // Optional: show a specific UI for AutoWinnerScreen if needed
-            // For now, we'll just handle it as a placeholder to fix the compilation error
+            AutoWinnerScreen(
+                clockText = vm.formatClock(),
+                teamNumber = state.teamNumber,
+                positionLabel = state.positionLabel,
+                onPickWinner = { winner -> vm.setAutoWinner(winner) }
+            )
         }
 
         is ScoutStage.Transition -> {
-            // Show transition stage, both alliances active
+// Both alliances active during transition — reuse ShiftStage as "active"
+            ShiftStage(
+                shiftNumber = 0, // sentinel for Transition label
+                isActive = true,
+                teamNumber = state.teamNumber,
+                matchId = state.matchId,
+                positionLabel = state.positionLabel,
+                clockText = vm.formatClock(),
+                intakeTotalMs = 0L,
+                shootTotalMs = 0L,
+                defendTotalMs = 0L,
+                onTimeUpdate = { _, _ -> }
+            )
         }
 
         is ScoutStage.Shift1 -> {

@@ -55,7 +55,6 @@ fun ShiftStage(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            @Suppress("ControlFlowWithEmptyBody")
             Text(
                 text = "$teamNumber",
                 color = Color.White,
@@ -80,7 +79,13 @@ fun ShiftStage(
                 shape = RoundedCornerShape(8.dp)
             ) {
                 Text(
-                    text = "Quals $matchId - ${if (isActive) "Active" else "Inactive"} Shift",
+                    text = "Quals $matchId - ${
+                        when {
+                            shiftNumber == 0 -> "Transition"
+                            isActive -> "Active"
+                            else -> "Inactive"
+                        }
+                    } Shift",
                     color = Color.Black,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
@@ -106,10 +111,10 @@ fun ShiftStage(
             contentAlignment = Alignment.Center
         ) {
             Image(
-                 painter = painterResource(id = R.drawable.field_layout),
-                 contentDescription = "Field",
-                 modifier = Modifier.fillMaxSize(),
-                 contentScale = ContentScale.Fit
+                painter = painterResource(id = R.drawable.field_layout),
+                contentDescription = "Field",
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Fit
             )
         }
 
