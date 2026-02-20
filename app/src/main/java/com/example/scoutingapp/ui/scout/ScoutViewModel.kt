@@ -165,7 +165,6 @@ class ScoutViewModel(
         val won = (winner == uiState.deviceAlliance)
         updateField("won_auto", won)
 
-        // Resolve the correct stage based on how much time has elapsed while the screen was shown
         val correctStage = stageForSecond(uiState.elapsedSec)
 
         uiState = uiState.copy(
@@ -229,47 +228,43 @@ class ScoutViewModel(
             while (isActive && uiState.isClockRunning) {
                 val elapsed = ((SystemClock.elapsedRealtime() - startMillis) / 1000L).toInt()
                 val bounded = min(elapsed, uiState.totalDurationSec)
-
-                val currentStage = uiState.stage
                 val nextStage = stageForSecond(bounded)
-                val autoWinnerPicked = uiState.autoWinner != null
 
-                when {
-                    // Blocked: winner not picked yet — hold on AutoWinnerScreen
-                    currentStage == ScoutStage.AutoWinnerScreen && !autoWinnerPicked -> {
-                        // Do not advance stage; just update the clock
-                    }
-
-                    // Trigger: Auto period has ended and winner hasn't been picked yet
-                    currentStage == ScoutStage.Auto && nextStage != ScoutStage.Auto && !autoWinnerPicked -> {
-                        withContext(Dispatchers.Main) {
-                            uiState = uiState.copy(stage = ScoutStage.AutoWinnerScreen)
-                        }
-                    }
-
-                    // Normal advancement — never auto-advance INTO AutoWinnerScreen
-                    currentStage != nextStage
-                            && currentStage != ScoutStage.Start
-                            && nextStage != ScoutStage.AutoWinnerScreen -> {
-                        withContext(Dispatchers.Main) {
-                            uiState = uiState.copy(stage = nextStage)
-                        }
-                    }
-                }
-
+                // All reads AND the single write happen atomically on Main —
+                // prevents activeShifts being stomped by a concurrent addTime/copy
                 withContext(Dispatchers.Main) {
-                    uiState = uiState.copy(elapsedSec = bounded)
-                }
+                    val currentStage = uiState.stage
+                    val autoWinnerPicked = uiState.autoWinner != null
 
-                if (bounded >= uiState.totalDurationSec) {
-                    withContext(Dispatchers.Main) {
+                    val resolvedStage = when {
+                        // Hold on AutoWinnerScreen until winner is picked
+                        currentStage == ScoutStage.AutoWinnerScreen && !autoWinnerPicked ->
+                            currentStage
+
+                        // Auto just ended — prompt for winner
+                        currentStage == ScoutStage.Auto && nextStage != ScoutStage.Auto && !autoWinnerPicked ->
+                            ScoutStage.AutoWinnerScreen
+
+                        // Normal stage advancement
+                        currentStage != nextStage
+                                && currentStage != ScoutStage.Start
+                                && nextStage != ScoutStage.AutoWinnerScreen ->
+                            nextStage
+
+                        else -> currentStage
+                    }
+
+                    // Single atomic copy: stage + elapsedSec together, activeShifts preserved
+                    uiState = uiState.copy(stage = resolvedStage, elapsedSec = bounded)
+
+                    if (bounded >= uiState.totalDurationSec) {
                         stopMatchClock()
                         calculateAverages()
                         uiState = uiState.copy(stage = ScoutStage.Summary)
                     }
-                    break
                 }
 
+                if (bounded >= uiState.totalDurationSec) break
                 delay(200L)
             }
         }
