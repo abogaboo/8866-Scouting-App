@@ -6,9 +6,11 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,14 +32,31 @@ fun StartStage(
     initialOnField: Boolean?,
     onPlay: (preload: Boolean, onField: Boolean) -> Unit
 ) {
-// null = nothing selected yet
     var preload by remember { mutableStateOf(initialPreload) }
     var onField by remember { mutableStateOf(initialOnField) }
+    var showValidationError by remember { mutableStateOf(false) }
 
     val bothSelected = preload != null && onField != null
 
     val isRed = positionLabel.startsWith("Red", ignoreCase = true)
     val allianceColor = if (isRed) Color(0xFFDC143C) else Color(0xFF1E90FF)
+
+    if (showValidationError) {
+        val missing = buildList {
+            if (preload == null) add("Fuel Preload")
+            if (onField == null) add("On Field")
+        }
+        AlertDialog(
+            onDismissRequest = { showValidationError = false },
+            title = { Text("Selection Required") },
+            text = { Text("Please select a value for ${missing.joinToString(" and ")} before starting the match.") },
+            confirmButton = {
+                TextButton(onClick = { showValidationError = false }) {
+                    Text("OK")
+                }
+            }
+        )
+    }
 
     Column(
         modifier = Modifier
@@ -75,12 +94,13 @@ fun StartStage(
                 )
             }
 
-// Play button — disabled until both selectors are chosen
+// Play button — shows validation dialog if selectors not filled
             Surface(
                 color = if (bothSelected) Color(0xFFEBB302) else Color(0xFF6B6B6B),
                 shape = RoundedCornerShape(8.dp),
                 onClick = {
                     if (bothSelected) onPlay(preload!!, onField!!)
+                    else showValidationError = true
                 }
             ) {
                 Text(
@@ -128,12 +148,12 @@ fun StartStage(
         ) {
             StartStageYesNoSelector(
                 label = "Fuel Preload",
-                value = preload, // nullable
+                value = preload,
                 onChange = { preload = it }
             )
             StartStageYesNoSelector(
                 label = "On Field",
-                value = onField, // nullable
+                value = onField,
                 onChange = { onField = it }
             )
         }
@@ -145,23 +165,18 @@ fun StartStage(
 @Composable
 private fun StartStageYesNoSelector(
     label: String,
-    value: Boolean?, // null = nothing selected
+    value: Boolean?,
     onChange: (Boolean) -> Unit
 ) {
-// Color logic:
-// null → both buttons grey
-// true → Yes = yellow, No = grey
-// false → Yes = grey, No = yellow
-
     val yesColor = when (value) {
-        true -> Color(0xFFEBB302) // yellow = selected
-        false -> Color(0xFF6B6B6B) // grey = not selected
-        null -> Color(0xFF6B6B6B) // grey = nothing chosen yet
+        true -> Color(0xFFEBB302)
+        false -> Color(0xFF6B6B6B)
+        null -> Color(0xFF6B6B6B)
     }
     val noColor = when (value) {
-        false -> Color(0xFFEBB302) // yellow = selected
-        true -> Color(0xFF6B6B6B) // grey = not selected
-        null -> Color(0xFF6B6B6B) // grey = nothing chosen yet
+        false -> Color(0xFFEBB302)
+        true -> Color(0xFF6B6B6B)
+        null -> Color(0xFF6B6B6B)
     }
     val yesTextColor = if (value == true) Color.Black else Color.White
     val noTextColor = if (value == false) Color.Black else Color.White
