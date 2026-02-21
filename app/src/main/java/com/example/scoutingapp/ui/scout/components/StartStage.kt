@@ -79,17 +79,30 @@ fun StartStage(
                     fontWeight = FontWeight.Bold
                 )
                 if (scouterName.isNotBlank()) {
+                    val displayName = scouterName.replace('_', ' ')
+                        .split(' ')
+                        .joinToString(" ") { it.replaceFirstChar { c -> c.uppercase() } }
                     Surface(
                         color = Color(0xFF555555),
                         shape = RoundedCornerShape(8.dp)
                     ) {
-                        Text(
-                            text = scouterName,
-                            color = Color(0xFFAAAAAA),
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = "Scouter: ",
+                                color = Color(0xFF888888),
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = displayName,
+                                color = Color.White,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
                 }
             }
