@@ -1,5 +1,3 @@
-// app/src/main/java/com/example/scoutingapp/ui/scout/components/StartStage.kt
-
 package com.example.scoutingapp.ui.scout.components
 
 import androidx.compose.foundation.Image
@@ -7,7 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -28,6 +25,7 @@ fun StartStage(
     matchId: Int,
     positionLabel: String,
     clockText: String,
+    scouterName: String,
     initialPreload: Boolean?,
     initialOnField: Boolean?,
     onPlay: (preload: Boolean, onField: Boolean) -> Unit
@@ -49,11 +47,9 @@ fun StartStage(
         AlertDialog(
             onDismissRequest = { showValidationError = false },
             title = { Text("Selection Required") },
-            text = { Text("Please select a value for ${missing.joinToString(" and ")} before starting the match.") },
+            text  = { Text("Please select a value for ${missing.joinToString(" and ")} before starting the match.") },
             confirmButton = {
-                TextButton(onClick = { showValidationError = false }) {
-                    Text("OK")
-                }
+                TextButton(onClick = { showValidationError = false }) { Text("OK") }
             }
         )
     }
@@ -65,18 +61,39 @@ fun StartStage(
             .padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-// Top bar
+        // Top bar
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "$teamNumber",
-                color = Color.White,
-                fontSize = 32.sp,
-                fontWeight = FontWeight.Bold
-            )
+            // Team number + scouter name grouped together
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = "$teamNumber",
+                    color = Color.White,
+                    fontSize = 32.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                if (scouterName.isNotBlank()) {
+                    Surface(
+                        color = Color(0xFF555555),
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Text(
+                            text = scouterName,
+                            color = Color(0xFFAAAAAA),
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+            }
+
             Surface(color = allianceColor, shape = RoundedCornerShape(8.dp)) {
                 Text(
                     text = positionLabel,
@@ -85,6 +102,7 @@ fun StartStage(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                 )
             }
+
             Surface(color = Color(0xFFEBB302), shape = RoundedCornerShape(8.dp)) {
                 Text(
                     text = "Quals $matchId - Start",
@@ -94,7 +112,7 @@ fun StartStage(
                 )
             }
 
-// Play button — shows validation dialog if selectors not filled
+            // Play button — shows validation dialog if selectors not filled
             Surface(
                 color = if (bothSelected) Color(0xFFEBB302) else Color(0xFF6B6B6B),
                 shape = RoundedCornerShape(8.dp),
@@ -122,7 +140,7 @@ fun StartStage(
 
         Spacer(Modifier.height(24.dp))
 
-// Field view
+        // Field view
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -140,7 +158,7 @@ fun StartStage(
 
         Spacer(Modifier.height(24.dp))
 
-// Bottom controls
+        // Bottom controls
         Row(
             horizontalArrangement = Arrangement.spacedBy(48.dp, Alignment.CenterHorizontally),
             modifier = Modifier.fillMaxWidth(),
@@ -169,52 +187,46 @@ private fun StartStageYesNoSelector(
     onChange: (Boolean) -> Unit
 ) {
     val yesColor = when (value) {
-        true -> Color(0xFFEBB302)
+        true  -> Color(0xFFEBB302)
         false -> Color(0xFF6B6B6B)
-        null -> Color(0xFF6B6B6B)
+        null  -> Color(0xFF6B6B6B)
     }
     val noColor = when (value) {
         false -> Color(0xFFEBB302)
-        true -> Color(0xFF6B6B6B)
-        null -> Color(0xFF6B6B6B)
+        true  -> Color(0xFF6B6B6B)
+        null  -> Color(0xFF6B6B6B)
     }
     val yesTextColor = if (value == true) Color.Black else Color.White
-    val noTextColor = if (value == false) Color.Black else Color.White
+    val noTextColor  = if (value == false) Color.Black else Color.White
 
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
-            label,
-            style = MaterialTheme.typography.titleMedium,
+            text = label,
             color = Color.White,
-            fontWeight = FontWeight.Bold
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold
         )
+        Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Surface(
                 color = yesColor,
                 shape = RoundedCornerShape(8.dp),
-                onClick = { onChange(true) }
+                onClick = { onChange(true) },
+                modifier = Modifier.size(width = 80.dp, height = 48.dp)
             ) {
-                Text(
-                    text = "Yes",
-                    color = yesTextColor,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
-                )
+                Box(contentAlignment = Alignment.Center) {
+                    Text("Yes", color = yesTextColor, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                }
             }
             Surface(
                 color = noColor,
                 shape = RoundedCornerShape(8.dp),
-                onClick = { onChange(false) }
+                onClick = { onChange(false) },
+                modifier = Modifier.size(width = 80.dp, height = 48.dp)
             ) {
-                Text(
-                    text = "No",
-                    color = noTextColor,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
-                )
+                Box(contentAlignment = Alignment.Center) {
+                    Text("No", color = noTextColor, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                }
             }
         }
     }

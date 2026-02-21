@@ -40,16 +40,13 @@ fun ScoutScreen(
 
     val state = vm.uiState
 
-// Show error dialog if submission failed
     if (state.submitError != null) {
         AlertDialog(
             onDismissRequest = { vm.clearSubmitError() },
             title = { Text("Submission Error") },
-            text = { Text(state.submitError) },
+            text  = { Text(state.submitError) },
             confirmButton = {
-                TextButton(onClick = { vm.clearSubmitError() }) {
-                    Text("OK")
-                }
+                TextButton(onClick = { vm.clearSubmitError() }) { Text("OK") }
             }
         )
     }
@@ -57,10 +54,11 @@ fun ScoutScreen(
     when (state.stage) {
         is ScoutStage.Start -> {
             StartStage(
-                teamNumber = state.teamNumber,
-                matchId = state.matchId,
-                positionLabel = state.positionLabel,
-                clockText = vm.formatClock(),
+                teamNumber     = state.teamNumber,
+                matchId        = state.matchId,
+                positionLabel  = state.positionLabel,
+                clockText      = vm.formatClock(),
+                scouterName    = state.scouterName,
                 initialPreload = state.data["preload"] as? Boolean,
                 initialOnField = state.data["on_field"] as? Boolean,
                 onPlay = { preload, onField ->
@@ -71,144 +69,137 @@ fun ScoutScreen(
 
         is ScoutStage.Auto -> {
             AutoStage(
-                teamNumber = state.teamNumber,
-                matchId = state.matchId,
+                teamNumber    = state.teamNumber,
+                matchId       = state.matchId,
                 positionLabel = state.positionLabel,
-                clockText = vm.formatClock(),
+                clockText     = vm.formatClock(),
                 intakeTotalMs = state.timeTotals["auto_intake"] ?: 0L,
-                shootTotalMs = state.timeTotals["auto_shoot"] ?: 0L,
+                shootTotalMs  = state.timeTotals["auto_shoot"] ?: 0L,
                 defendTotalMs = state.timeTotals["auto_defend"] ?: 0L,
-                onTimeUpdate = { action, ms -> vm.addTime(action, ms) }
+                onTimeUpdate  = { action, ms -> vm.addTime(action, ms) }
             )
         }
 
         is ScoutStage.AutoWinnerScreen -> {
             AutoWinnerScreen(
-                clockText = vm.formatClock(),
-                teamNumber = state.teamNumber,
+                clockText     = vm.formatClock(),
+                teamNumber    = state.teamNumber,
                 positionLabel = state.positionLabel,
-                onPickWinner = { winner -> vm.setAutoWinner(winner) }
+                onPickWinner  = { winner -> vm.setAutoWinner(winner) }
             )
         }
 
         is ScoutStage.Transition -> {
-// Both alliances active during transition — reuse ShiftStage as "active"
             ShiftStage(
-                shiftNumber = 0, // sentinel for Transition label
-                isActive = true,
-                teamNumber = state.teamNumber,
-                matchId = state.matchId,
+                shiftNumber   = 0,
+                isActive      = true,
+                teamNumber    = state.teamNumber,
+                matchId       = state.matchId,
                 positionLabel = state.positionLabel,
-                clockText = vm.formatClock(),
+                clockText     = vm.formatClock(),
                 intakeTotalMs = 0L,
-                shootTotalMs = 0L,
+                shootTotalMs  = 0L,
                 defendTotalMs = 0L,
-                onTimeUpdate = { _, _ -> }
+                onTimeUpdate  = { _, _ -> }
             )
         }
 
         is ScoutStage.Shift1 -> {
-            val active = state.activeShifts.contains(1)
             ShiftStage(
-                shiftNumber = 1,
-                isActive = active,
-                teamNumber = state.teamNumber,
-                matchId = state.matchId,
+                shiftNumber   = 1,
+                isActive      = state.activeShifts.contains(1),
+                teamNumber    = state.teamNumber,
+                matchId       = state.matchId,
                 positionLabel = state.positionLabel,
-                clockText = vm.formatClock(),
+                clockText     = vm.formatClock(),
                 intakeTotalMs = state.timeTotals["s1_intake"] ?: 0L,
-                shootTotalMs = state.timeTotals["s1_shoot"] ?: 0L,
+                shootTotalMs  = state.timeTotals["s1_shoot"] ?: 0L,
                 defendTotalMs = state.timeTotals["s1_defend"] ?: 0L,
-                onTimeUpdate = { action, ms -> vm.addTime(action, ms) }
+                onTimeUpdate  = { action, ms -> vm.addTime(action, ms) }
             )
         }
 
         is ScoutStage.Shift2 -> {
-            val active = state.activeShifts.contains(2)
             ShiftStage(
-                shiftNumber = 2,
-                isActive = active,
-                teamNumber = state.teamNumber,
-                matchId = state.matchId,
+                shiftNumber   = 2,
+                isActive      = state.activeShifts.contains(2),
+                teamNumber    = state.teamNumber,
+                matchId       = state.matchId,
                 positionLabel = state.positionLabel,
-                clockText = vm.formatClock(),
+                clockText     = vm.formatClock(),
                 intakeTotalMs = state.timeTotals["s2_intake"] ?: 0L,
-                shootTotalMs = state.timeTotals["s2_shoot"] ?: 0L,
+                shootTotalMs  = state.timeTotals["s2_shoot"] ?: 0L,
                 defendTotalMs = state.timeTotals["s2_defend"] ?: 0L,
-                onTimeUpdate = { action, ms -> vm.addTime(action, ms) }
+                onTimeUpdate  = { action, ms -> vm.addTime(action, ms) }
             )
         }
 
         is ScoutStage.Shift3 -> {
-            val active = state.activeShifts.contains(3)
             ShiftStage(
-                shiftNumber = 3,
-                isActive = active,
-                teamNumber = state.teamNumber,
-                matchId = state.matchId,
+                shiftNumber   = 3,
+                isActive      = state.activeShifts.contains(3),
+                teamNumber    = state.teamNumber,
+                matchId       = state.matchId,
                 positionLabel = state.positionLabel,
-                clockText = vm.formatClock(),
+                clockText     = vm.formatClock(),
                 intakeTotalMs = state.timeTotals["s3_intake"] ?: 0L,
-                shootTotalMs = state.timeTotals["s3_shoot"] ?: 0L,
+                shootTotalMs  = state.timeTotals["s3_shoot"] ?: 0L,
                 defendTotalMs = state.timeTotals["s3_defend"] ?: 0L,
-                onTimeUpdate = { action, ms -> vm.addTime(action, ms) }
+                onTimeUpdate  = { action, ms -> vm.addTime(action, ms) }
             )
         }
 
         is ScoutStage.Shift4 -> {
-            val active = state.activeShifts.contains(4)
             ShiftStage(
-                shiftNumber = 4,
-                isActive = active,
-                teamNumber = state.teamNumber,
-                matchId = state.matchId,
+                shiftNumber   = 4,
+                isActive      = state.activeShifts.contains(4),
+                teamNumber    = state.teamNumber,
+                matchId       = state.matchId,
                 positionLabel = state.positionLabel,
-                clockText = vm.formatClock(),
+                clockText     = vm.formatClock(),
                 intakeTotalMs = state.timeTotals["s4_intake"] ?: 0L,
-                shootTotalMs = state.timeTotals["s4_shoot"] ?: 0L,
+                shootTotalMs  = state.timeTotals["s4_shoot"] ?: 0L,
                 defendTotalMs = state.timeTotals["s4_defend"] ?: 0L,
-                onTimeUpdate = { action, ms -> vm.addTime(action, ms) }
+                onTimeUpdate  = { action, ms -> vm.addTime(action, ms) }
             )
         }
 
         is ScoutStage.Endgame -> {
             EndgameStage(
-                teamNumber = state.teamNumber,
-                matchId = state.matchId,
+                teamNumber    = state.teamNumber,
+                matchId       = state.matchId,
                 positionLabel = state.positionLabel,
-                clockText = vm.formatClock(),
+                clockText     = vm.formatClock(),
                 intakeTotalMs = state.timeTotals["end_intake"] ?: 0L,
-                shootTotalMs = state.timeTotals["end_shoot"] ?: 0L,
+                shootTotalMs  = state.timeTotals["end_shoot"] ?: 0L,
                 defendTotalMs = state.timeTotals["end_defend"] ?: 0L,
-                onTimeUpdate = { action, ms -> vm.addTime(action, ms) }
+                onTimeUpdate  = { action, ms -> vm.addTime(action, ms) }
             )
         }
 
         is ScoutStage.Summary -> {
             SummaryStage(
-                teamNumber = state.teamNumber,
-                matchId = state.matchId,
-                positionLabel = state.positionLabel,
-                bump = (state.data["bump"] as? Boolean) ?: false,
-                trench = (state.data["trench"] as? Boolean) ?: false,
-                groundIntake = (state.data["ground_intake"] as? Boolean) ?: false,
-                station = (state.data["station"] as? Boolean) ?: false,
-                driverSkill = (state.data["driver_skill"] as? Int) ?: 3,
-                aclimbLevel = (state.data["aclimb_level"] as? Int) ?: 0,
-                eclimbLevel = (state.data["eclimb_level"] as? Int) ?: 0,
-                notes = (state.data["notes"] as? String) ?: "",
-                isSubmitting = state.isSubmitting,
-                onBumpChange = { vm.updateField("bump", it) },
-                onTrenchChange = { vm.updateField("trench", it) },
+                teamNumber           = state.teamNumber,
+                matchId              = state.matchId,
+                positionLabel        = state.positionLabel,
+                bump                 = (state.data["bump"] as? Boolean) ?: false,
+                trench               = (state.data["trench"] as? Boolean) ?: false,
+                groundIntake         = (state.data["ground_intake"] as? Boolean) ?: false,
+                station              = (state.data["station"] as? Boolean) ?: false,
+                driverSkill          = (state.data["driver_skill"] as? Int) ?: 3,
+                aclimbLevel          = (state.data["aclimb_level"] as? Int) ?: 0,
+                eclimbLevel          = (state.data["eclimb_level"] as? Int) ?: 0,
+                notes                = (state.data["notes"] as? String) ?: "",
+                isSubmitting         = state.isSubmitting,
+                onBumpChange         = { vm.updateField("bump", it) },
+                onTrenchChange       = { vm.updateField("trench", it) },
                 onGroundIntakeChange = { vm.updateField("ground_intake", it) },
-                onStationChange = { vm.updateField("station", it) },
-                onDriverSkillChange = { vm.updateField("driver_skill", it) },
-                onAclimbLevelChange = { vm.updateField("aclimb_level", it) },
-                onEclimbLevelChange = { vm.updateField("eclimb_level", it) },
-                onNotesChange = { vm.updateField("notes", it) },
-                onSubmit = {
-                    vm.submitData(onSuccess = onFinish)
-                }
+                onStationChange      = { vm.updateField("station", it) },
+                onDriverSkillChange  = { vm.updateField("driver_skill", it) },
+                onAclimbLevelChange  = { vm.updateField("aclimb_level", it) },
+                onEclimbLevelChange  = { vm.updateField("eclimb_level", it) },
+                onNotesChange        = { vm.updateField("notes", it) },
+                onSubmit             = { vm.submitData(onSuccess = onFinish) }
             )
         }
     }

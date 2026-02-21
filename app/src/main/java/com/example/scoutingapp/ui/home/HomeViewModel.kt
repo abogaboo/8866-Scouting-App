@@ -28,7 +28,6 @@ class HomeViewModel(
     private val _competitionsLoading = MutableStateFlow(false)
     val competitionsLoading = _competitionsLoading.asStateFlow()
 
-    // Surfaces errors from scoutNextMatch to the UI
     private val _nextMatchError = MutableStateFlow<String?>(null)
     val nextMatchError = _nextMatchError.asStateFlow()
 
@@ -71,9 +70,10 @@ class HomeViewModel(
 
     /**
      * Finds the next unscouted match for this tablet's assigned position,
-     * then calls [onNavigate] with the matchId and teamNumber.
+     * then calls [onNavigate] with matchId, teamNumber, and the scouterName
+     * fetched from the quals table.
      */
-    fun scoutNextMatch(onNavigate: (matchId: Int, teamNumber: Int) -> Unit) {
+    fun scoutNextMatch(onNavigate: (matchId: Int, teamNumber: Int, scouterName: String) -> Unit) {
         viewModelScope.launch {
             _nextMatchLoading.value = true
             _nextMatchError.value = null
@@ -82,14 +82,14 @@ class HomeViewModel(
 
             val result = matchRepository.findNextMatch(
                 competition = config.competition,
-                position = config.scoutPosition
+                position    = config.scoutPosition
             )
 
             _nextMatchLoading.value = false
 
             result.fold(
                 onSuccess = { info ->
-                    onNavigate(info.matchId, info.teamNumber)
+                    onNavigate(info.matchId, info.teamNumber, info.scouterName)
                 },
                 onFailure = { e ->
                     _nextMatchError.value = e.message ?: "Failed to find next match"
