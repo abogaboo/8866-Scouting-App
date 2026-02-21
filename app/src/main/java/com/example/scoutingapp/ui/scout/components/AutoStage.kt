@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -55,7 +57,7 @@ fun AutoStage(
             .padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-// Top bar
+        // Top bar
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -102,7 +104,7 @@ fun AutoStage(
 
         Spacer(Modifier.height(24.dp))
 
-// Field view
+        // Field view — weight(1f) fills remaining space; buttons no longer steal from it
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -120,7 +122,7 @@ fun AutoStage(
 
         Spacer(Modifier.height(24.dp))
 
-// Action buttons (hold to track time)
+        // Action buttons — fixed min-height so the field never shifts when timer appears
         Row(
             horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
             modifier = Modifier.fillMaxWidth(),
@@ -162,26 +164,35 @@ fun HoldTimerButton(
     onTimeUpdate: (additionalMs: Long) -> Unit
 ) {
     var isPressed by remember { mutableStateOf(false) }
-    var startTime by remember { mutableStateOf(0L) }
+    var startTime by remember { mutableLongStateOf(0L) }
+    var currentPressMs by remember { mutableLongStateOf(0L) }
 
     LaunchedEffect(isPressed) {
         if (isPressed) {
             startTime = System.currentTimeMillis()
             while (isPressed) {
-                delay(100)
+                currentPressMs = System.currentTimeMillis() - startTime
+                delay(50)
             }
             val elapsed = System.currentTimeMillis() - startTime
+            currentPressMs = 0L
             onTimeUpdate(elapsed)
+        } else {
+            currentPressMs = 0L
         }
     }
 
-    val displayTime = totalMs / 1000.0
+    val totalDisplaySec = totalMs / 1000.0
+    val liveDisplaySec = currentPressMs / 1000.0
 
     Surface(
         color = backgroundColor,
         shape = RoundedCornerShape(12.dp),
         modifier = Modifier
             .width(140.dp)
+            // Always reserve enough height for label + live timer + total + padding.
+            // This prevents layout reflow from pushing the field image upward.
+            .heightIn(min = 90.dp)
             .pointerInput(Unit) {
                 detectTapGestures(
                     onPress = {
@@ -193,8 +204,11 @@ fun HoldTimerButton(
             }
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+            modifier = Modifier
+                .padding(16.dp)
+                .heightIn(min = 58.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
         ) {
             Text(
                 text = label,
@@ -202,12 +216,23 @@ fun HoldTimerButton(
                 fontWeight = FontWeight.Bold,
                 fontSize = 18.sp
             )
-            if (displayTime > 0) {
+            // Live timer — visible only while held
+            if (isPressed) {
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "%.1fs".format(displayTime),
+                    text = "▶ %.1fs".format(liveDisplaySec),
                     color = textColor,
-                    fontSize = 14.sp
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            // Cumulative total — visible once any time has been recorded
+            if (totalDisplaySec > 0) {
+                Spacer(Modifier.height(if (isPressed) 2.dp else 4.dp))
+                Text(
+                    text = "Σ %.1fs".format(totalDisplaySec),
+                    color = textColor.copy(alpha = 0.75f),
+                    fontSize = 13.sp
                 )
             }
         }
