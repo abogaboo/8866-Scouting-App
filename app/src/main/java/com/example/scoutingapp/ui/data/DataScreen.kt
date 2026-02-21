@@ -28,10 +28,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.scoutingapp.data.repository.DataRepository
 import com.example.scoutingapp.ui.data.components.MatchListPane
 import com.example.scoutingapp.ui.data.components.TeamBreakdownPane
 import kotlinx.coroutines.launch
@@ -48,8 +50,7 @@ fun DataScreen(
     onNavigateToHome: () -> Unit = {},
     // Optional: if you want to deep-link to Scout or another page from detail
     onTeamOpen: ((matchId: Int, position: String, team: Int) -> Unit)? = null,
-    // DI hook: swap FakeRepository with SupabaseRepository once wired
-    repository: IDataRepository = FakeRepository()
+    repository: IDataRepository = remember(competition) { DataRepository(competition) }
 ) {
     val vm: DataViewModel = viewModel(factory = DataViewModel.factory(repository, competition))
     val ui by vm.ui.collectAsState()
