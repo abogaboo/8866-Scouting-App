@@ -32,6 +32,7 @@ fun EndgameStage(
     matchId: Int,
     positionLabel: String,
     clockText: String,
+    scouterName: String,
     intakeTotalMs: Long,
     shootTotalMs: Long,
     defendTotalMs: Long,
@@ -53,13 +54,44 @@ fun EndgameStage(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            @Suppress("ControlFlowWithEmptyBody")
-            Text(
-                text = "$teamNumber",
-                color = Color.White,
-                fontSize = 32.sp,
-                fontWeight = FontWeight.Bold
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = "$teamNumber",
+                    color = Color.White,
+                    fontSize = 32.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                if (scouterName.isNotBlank()) {
+                    val displayName = scouterName.replace('_', ' ')
+                        .split(' ')
+                        .joinToString(" ") { it.replaceFirstChar { c -> c.uppercase() } }
+                    Surface(
+                        color = Color(0xFF555555),
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = "Scouter: ",
+                                color = Color(0xFF888888),
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = displayName,
+                                color = Color.White,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+            }
 
             Surface(
                 color = allianceColor,

@@ -18,6 +18,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 import kotlin.math.max
 import kotlin.math.min
 
@@ -54,6 +56,27 @@ data class ScoutUiState(
 ) {
     val remainingSec: Int get() = max(0, totalDurationSec - elapsedSec)
 }
+
+// Typed, serializable payload for Supabase insert.
+// Supabase's Kotlin client requires a @Serializable class — it cannot serialize Map<String, Any?>.
+@Serializable
+data class ScoutDataPayload(
+    val id: Int,
+    val preload: Boolean,
+    @SerialName("on_field") val onField: Boolean,
+    @SerialName("won_auto") val wonAuto: Boolean,
+    val bump: Boolean,
+    val trench: Boolean,
+    @SerialName("ground_intake") val groundIntake: Boolean,
+    val station: Boolean,
+    @SerialName("driver_skill") val driverSkill: Int,
+    @SerialName("aclimb_level") val aclimbLevel: Int,
+    @SerialName("eclimb_level") val eclimbLevel: Int,
+    val notes: String,
+    @SerialName("avg_intake") val avgIntake: Double,
+    @SerialName("avg_shoot") val avgShoot: Double,
+    @SerialName("avg_defend") val avgDefend: Double
+)
 
 class ScoutViewModel(
     private val supabase: SupabaseClient
@@ -135,18 +158,19 @@ class ScoutViewModel(
     }
 
     fun updateField(field: String, value: Any?) {
-        uiState.data[field] = value
-        uiState = uiState.copy()
+        val newData = uiState.data.toMutableMap()
+        newData[field] = value
+        uiState = uiState.copy(data = newData)
     }
 
     fun addTime(action: String, additionalMs: Long) {
-        val currentTotal = uiState.timeTotals[action] ?: 0L
-        val currentCount = uiState.timeCounts[action] ?: 0
+        if (additionalMs < 300L) return
 
-        uiState.timeTotals[action] = currentTotal + additionalMs
-        uiState.timeCounts[action] = currentCount + 1
-
-        uiState = uiState.copy()
+        val newTotals = uiState.timeTotals.toMutableMap()
+        val newCounts = uiState.timeCounts.toMutableMap()
+        newTotals[action] = (newTotals[action] ?: 0L) + additionalMs
+        newCounts[action] = (newCounts[action] ?: 0) + 1
+        uiState = uiState.copy(timeTotals = newTotals, timeCounts = newCounts)
     }
 
     fun setStage(stage: ScoutStage) {
@@ -183,28 +207,24 @@ class ScoutViewModel(
 
     private fun calculateAverages() {
         val intakeActions = listOf("auto_intake", "s1_intake", "s2_intake", "s3_intake", "s4_intake", "end_intake")
-        val shootActions = listOf("auto_shoot", "s1_shoot", "s2_shoot", "s3_shoot", "s4_shoot", "end_shoot")
+        val shootActions  = listOf("auto_shoot",  "s1_shoot",  "s2_shoot",  "s3_shoot",  "s4_shoot",  "end_shoot")
         val defendActions = listOf("auto_defend", "s1_defend", "s2_defend", "s3_defend", "s4_defend", "end_defend")
 
         updateField("avg_intake", calculateAvgTime(intakeActions))
-        updateField("avg_shoot", calculateAvgTime(shootActions))
+        updateField("avg_shoot",  calculateAvgTime(shootActions))
         updateField("avg_defend", calculateAvgTime(defendActions))
     }
 
     private fun calculateAvgTime(actions: List<String>): Double {
-        var totalMs = 0L
+        var totalMs    = 0L
         var totalCount = 0
 
         actions.forEach { action ->
-            totalMs += uiState.timeTotals[action] ?: 0L
+            totalMs    += uiState.timeTotals[action] ?: 0L
             totalCount += uiState.timeCounts[action] ?: 0
         }
 
-        return if (totalCount > 0) {
-            (totalMs.toDouble() / totalCount) / 1000.0
-        } else {
-            0.0
-        }
+        return if (totalCount > 0) (totalMs.toDouble() / totalCount) / 1000.0 else 0.0
     }
 
     fun stopMatchClock() {
@@ -230,31 +250,22 @@ class ScoutViewModel(
                 val bounded = min(elapsed, uiState.totalDurationSec)
                 val nextStage = stageForSecond(bounded)
 
-                // All reads AND the single write happen atomically on Main —
-                // prevents activeShifts being stomped by a concurrent addTime/copy
                 withContext(Dispatchers.Main) {
-                    val currentStage = uiState.stage
+                    val currentStage     = uiState.stage
                     val autoWinnerPicked = uiState.autoWinner != null
 
                     val resolvedStage = when {
-                        // Hold on AutoWinnerScreen until winner is picked
                         currentStage == ScoutStage.AutoWinnerScreen && !autoWinnerPicked ->
                             currentStage
-
-                        // Auto just ended — prompt for winner
                         currentStage == ScoutStage.Auto && nextStage != ScoutStage.Auto && !autoWinnerPicked ->
                             ScoutStage.AutoWinnerScreen
-
-                        // Normal stage advancement
                         currentStage != nextStage
                                 && currentStage != ScoutStage.Start
                                 && nextStage != ScoutStage.AutoWinnerScreen ->
                             nextStage
-
                         else -> currentStage
                     }
 
-                    // Single atomic copy: stage + elapsedSec together, activeShifts preserved
                     uiState = uiState.copy(stage = resolvedStage, elapsedSec = bounded)
 
                     if (bounded >= uiState.totalDurationSec) {
@@ -278,6 +289,9 @@ class ScoutViewModel(
     private fun activeShiftsFor(alliance: Alliance, winner: Alliance): Set<Int> =
         if (alliance == winner) setOf(2, 4) else setOf(1, 3)
 
+    // Builds a typed ScoutDataPayload from the untyped data map, then inserts it.
+    // This replaces the previous Map<String, Any?> insert which the Supabase Kotlin
+    // serializer cannot handle — it requires a @Serializable class.
     fun submitData(onSuccess: () -> Unit) {
         viewModelScope.launch {
             try {
@@ -285,21 +299,39 @@ class ScoutViewModel(
 
                 calculateAverages()
 
-                val scoutPosition = parsePositionLabel(uiState.positionLabel)
-                val competition = Competition(uiState.competition, "")
-                val tableName = TableResolver.data(competition, scoutPosition)
+                val d = uiState.data
+                val payload = ScoutDataPayload(
+                    id           = d["id"] as Int,
+                    preload      = d["preload"] as? Boolean ?: false,
+                    onField      = d["on_field"] as? Boolean ?: true,
+                    wonAuto      = d["won_auto"] as? Boolean ?: false,
+                    bump         = d["bump"] as? Boolean ?: false,
+                    trench       = d["trench"] as? Boolean ?: false,
+                    groundIntake = d["ground_intake"] as? Boolean ?: false,
+                    station      = d["station"] as? Boolean ?: false,
+                    driverSkill  = d["driver_skill"] as? Int ?: 3,
+                    aclimbLevel  = d["aclimb_level"] as? Int ?: 0,
+                    eclimbLevel  = d["eclimb_level"] as? Int ?: 0,
+                    notes        = d["notes"] as? String ?: "",
+                    avgIntake    = (d["avg_intake"] as? Double) ?: 0.0,
+                    avgShoot     = (d["avg_shoot"] as? Double) ?: 0.0,
+                    avgDefend    = (d["avg_defend"] as? Double) ?: 0.0
+                )
 
-                supabase.from(tableName).insert(uiState.data)
+                val scoutPosition = parsePositionLabel(uiState.positionLabel)
+                val competition   = Competition(uiState.competition, "")
+                val tableName     = TableResolver.data(competition, scoutPosition)
+
+                supabase.from(tableName).insert(payload)
 
                 uiState = uiState.copy(isSubmitting = false, submitSuccess = true)
-
                 delay(500)
                 onSuccess()
 
             } catch (e: Exception) {
                 uiState = uiState.copy(
                     isSubmitting = false,
-                    submitError = "Failed to submit data: ${e.message}"
+                    submitError  = "Failed to submit data: ${e.message}"
                 )
             }
         }
@@ -307,9 +339,9 @@ class ScoutViewModel(
 
     private fun parsePositionLabel(label: String): ScoutPosition {
         return when (label.replace(" ", "_").uppercase()) {
-            "RED_1" -> ScoutPosition.RED_1
-            "RED_2" -> ScoutPosition.RED_2
-            "RED_3" -> ScoutPosition.RED_3
+            "RED_1"  -> ScoutPosition.RED_1
+            "RED_2"  -> ScoutPosition.RED_2
+            "RED_3"  -> ScoutPosition.RED_3
             "BLUE_1" -> ScoutPosition.BLUE_1
             "BLUE_2" -> ScoutPosition.BLUE_2
             "BLUE_3" -> ScoutPosition.BLUE_3

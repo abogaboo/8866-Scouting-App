@@ -195,7 +195,7 @@ fun SummaryStage(
                             value = notes,
                             onValueChange = onNotesChange,
                             modifier = Modifier.fillMaxSize(),
-                            placeholder = { Text("Observations...", color = TEXT_DIM, fontSize = 13.sp) },
+                            placeholder = { Text("Put any observations. Keep it informative.", color = TEXT_DIM, fontSize = 13.sp) },
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedTextColor = TEXT,
                                 unfocusedTextColor = TEXT,

@@ -64,6 +64,12 @@ class HomeViewModel(
         }
     }
 
+    fun changeScoutPosition(newPosition: ScoutPosition) {
+        viewModelScope.launch {
+            configStore.updateScoutPosition(newPosition)
+        }
+    }
+
     fun clearNextMatchError() {
         _nextMatchError.value = null
     }
