@@ -1,5 +1,6 @@
 package com.example.scoutingapp.ui.data
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material3.Button
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -122,24 +124,24 @@ fun DataScreen(
                             .fillMaxHeight()
                     )
 
-                    Spacer(Modifier.width(16.dp))
+                        Spacer(Modifier.width(16.dp))
 
-                    // RIGHT: Detail
-                    TeamBreakdownPane(
-                        selection = ui.selection,
-                        detail = ui.detail,
-                        loading = ui.detailLoading,
-                        onRefresh = { vm.reloadDetail() },
-                        onOpen = onTeamOpen, // optional
-                        modifier = Modifier.weight(1f).fillMaxHeight()
-                    )
+                        // RIGHT: Detail
+                        TeamBreakdownPane(
+                            selection = ui.selection,
+                            detail = ui.detail,
+                            loading = ui.detailLoading,
+                            onRefresh = { vm.reloadDetail() },
+                            onOpen = onTeamOpen, // optional
+                            modifier = Modifier.weight(1f).fillMaxHeight()
+                        )
+                    }
                 }
             }
         }
-    }
 
-    // INITIAL LOAD
-    LaunchedEffect(competition) {
-        vm.load()
+        // INITIAL LOAD
+        LaunchedEffect(competition) {
+            vm.load()
+        }
     }
-}
