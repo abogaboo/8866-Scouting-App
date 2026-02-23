@@ -52,7 +52,10 @@ fun DataScreen(
     onTeamOpen: ((matchId: Int, position: String, team: Int) -> Unit)? = null,
     repository: IDataRepository = remember(competition) { DataRepository(competition) }
 ) {
-    val vm: DataViewModel = viewModel(factory = DataViewModel.factory(repository, competition))
+    val vm: DataViewModel = viewModel(
+        key = "data_$competition",
+        factory = DataViewModel.factory(repository, competition)
+    )
     val ui by vm.ui.collectAsState()
 
     val drawerState = rememberDrawerState(DrawerValue.Closed)

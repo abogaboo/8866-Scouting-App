@@ -1,5 +1,6 @@
 package com.example.scoutingapp.ui.data
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -77,8 +78,10 @@ class DataViewModel(
 
     fun load() {
         viewModelScope.launch {
+            Log.d("DataViewModel", "load() called, competition=$competition")
             _ui.value = _ui.value.copy(loading = true)
             val data = repository.fetchAllMatches(competition, _ui.value.query)
+            Log.d("DataViewModel", "load() got ${data.size} matches")
             _ui.value = _ui.value.copy(loading = false, matches = data)
         }
     }

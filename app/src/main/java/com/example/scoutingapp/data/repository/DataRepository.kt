@@ -55,14 +55,17 @@ class DataRepository(
                 val scoutedDeferred = TeamPosition.values().associateWith { pos ->
                     async {
                         try {
-                            supabase.supabase
-                                .from(dataTable(pos))
+                            val table = dataTable(pos)
+                            val ids = supabase.supabase
+                                .from(table)
                                 .select(columns = Columns.list("id"))
                                 .decodeList<ScoutedId>()
                                 .map { it.id }
                                 .toSet()
+                            Log.d("DataRepository", "Table $table scouted IDs: $ids")
+                            ids
                         } catch (e: Exception) {
-                            Log.w("SupabaseDataRepo", "Could not fetch scouted IDs for $pos: ${e.message}")
+                            Log.w("DataRepository", "Failed to fetch scouted IDs for $pos from ${dataTable(pos)}: ${e.message}")
                             emptySet<Int>()
                         }
                     }
