@@ -57,8 +57,6 @@ data class ScoutUiState(
     val remainingSec: Int get() = max(0, totalDurationSec - elapsedSec)
 }
 
-// Typed, serializable payload for Supabase insert.
-// Supabase's Kotlin client requires a @Serializable class — it cannot serialize Map<String, Any?>.
 @Serializable
 data class ScoutDataPayload(
     val id: Int,
@@ -75,7 +73,8 @@ data class ScoutDataPayload(
     val notes: String,
     @SerialName("avg_intake") val avgIntake: Double,
     @SerialName("avg_shoot") val avgShoot: Double,
-    @SerialName("avg_defend") val avgDefend: Double
+    @SerialName("avg_defend") val avgDefend: Double,
+    @SerialName("scouter_name") val scouterName: String
 )
 
 class ScoutViewModel(
@@ -289,9 +288,6 @@ class ScoutViewModel(
     private fun activeShiftsFor(alliance: Alliance, winner: Alliance): Set<Int> =
         if (alliance == winner) setOf(2, 4) else setOf(1, 3)
 
-    // Builds a typed ScoutDataPayload from the untyped data map, then inserts it.
-    // This replaces the previous Map<String, Any?> insert which the Supabase Kotlin
-    // serializer cannot handle — it requires a @Serializable class.
     fun submitData(onSuccess: () -> Unit) {
         viewModelScope.launch {
             try {
@@ -315,7 +311,8 @@ class ScoutViewModel(
                     notes        = d["notes"] as? String ?: "",
                     avgIntake    = (d["avg_intake"] as? Double) ?: 0.0,
                     avgShoot     = (d["avg_shoot"] as? Double) ?: 0.0,
-                    avgDefend    = (d["avg_defend"] as? Double) ?: 0.0
+                    avgDefend    = (d["avg_defend"] as? Double) ?: 0.0,
+                    scouterName  = uiState.scouterName  // pulled from state, not data map
                 )
 
                 val scoutPosition = parsePositionLabel(uiState.positionLabel)

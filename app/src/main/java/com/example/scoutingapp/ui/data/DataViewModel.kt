@@ -46,56 +46,6 @@ interface IDataRepository {
     suspend fun fetchDetail(competition: String, sel: TeamSelection): TeamDetail
 }
 
-/**
- * TEMP: Fake in-memory data so the screen renders immediately.
- * Replace with SupabaseRepository (see bottom of this file).
- */
-class FakeRepository : IDataRepository {
-    override suspend fun fetchAllMatches(competition: String, query: String): List<MatchGroup> {
-        val list = (1..10).map { match ->
-            val redTeams = listOf(1111, 2222, 3333)
-            val blueTeams = listOf(4444, 5555, 6666)
-            MatchGroup(
-                matchId = match,
-                red = redTeams.mapIndexed { idx, t ->
-                    TeamChip(match, t, TeamPosition.values()[idx], scouted = (match + idx) % 2 == 0)
-                },
-                blue = blueTeams.mapIndexed { idx, t ->
-                    TeamChip(match, t, TeamPosition.values()[3 + idx], scouted = (match + idx) % 3 != 0)
-                }
-            )
-        }
-        return if (query.isBlank()) list else list.filter {
-            it.red.any { c -> c.teamNumber.toString().contains(query) } ||
-                    it.blue.any { c -> c.teamNumber.toString().contains(query) } ||
-                    it.matchId.toString().contains(query)
-        }
-    }
-
-    override suspend fun fetchDetail(competition: String, sel: TeamSelection): TeamDetail {
-        // Demo values that mirror your example columns
-        return TeamDetail(
-            mapOf(
-                "team_number" to sel.teamNumber,
-                "match_id" to sel.matchId,
-                "position" to sel.position.name,
-                "won_auto" to (sel.matchId % 2 == 0),
-                "fuel_percent" to 42,
-                "avg_intake" to 11,
-                "avg_shoot" to 31,
-                "driver_ability" to 3,
-                "on_field" to true,
-                "preload" to false,
-                "match_final_fuel" to 10,
-                "aclimb_level" to 1,
-                "eclimb_level" to 2,
-                "climb_side" to "R1",
-                "won_match" to (sel.matchId % 3 == 0)
-            )
-        )
-    }
-}
-
 // ----- ViewModel -----
 
 class DataViewModel(
