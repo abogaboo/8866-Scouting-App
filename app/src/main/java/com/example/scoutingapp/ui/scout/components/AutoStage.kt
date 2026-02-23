@@ -155,7 +155,7 @@ fun AutoStage(
 
         Spacer(Modifier.height(24.dp))
 
-        // Action buttons — fixed min-height so the field never shifts when timer appears
+        // Action buttons
         Row(
             horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
             modifier = Modifier.fillMaxWidth(),
@@ -215,7 +215,6 @@ fun HoldTimerButton(
         }
     }
 
-    val totalDisplaySec = totalMs / 1000.0
     val liveDisplaySec = currentPressMs / 1000.0
 
     Surface(
@@ -223,8 +222,6 @@ fun HoldTimerButton(
         shape = RoundedCornerShape(12.dp),
         modifier = Modifier
             .width(140.dp)
-            // Always reserve enough height for label + live timer + total + padding.
-            // This prevents layout reflow from pushing the field image upward.
             .heightIn(min = 90.dp)
             .pointerInput(Unit) {
                 detectTapGestures(
@@ -257,15 +254,6 @@ fun HoldTimerButton(
                     color = textColor,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold
-                )
-            }
-            // Cumulative total — visible once any time has been recorded
-            if (totalDisplaySec > 0) {
-                Spacer(Modifier.height(if (isPressed) 2.dp else 4.dp))
-                Text(
-                    text = "Σ %.1fs".format(totalDisplaySec),
-                    color = textColor.copy(alpha = 0.75f),
-                    fontSize = 13.sp
                 )
             }
         }
