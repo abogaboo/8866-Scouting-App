@@ -29,7 +29,7 @@ private val ACCENT   = Color(0xFFEBB302)
 private val TEXT     = Color(0xFFF0F0F0)
 private val TEXT_DIM = Color(0xFFAAAAAA)
 
-private const val POSITION_CHANGE_PIN = "1234"
+private const val POSITION_CHANGE_PIN = "4321"
 
 // ── PIN Dialog ───────────────────────────────────────────────────────────────
 
