@@ -196,6 +196,7 @@ fun ScoutScreen(
                 driverSkill          = (state.data["driver_skill"] as? Int) ?: 3,
                 aclimbLevel          = (state.data["aclimb_level"] as? Int) ?: 0,
                 eclimbLevel          = (state.data["eclimb_level"] as? Int) ?: 0,
+                fuelPercent          = (state.data["fuel_percent"] as? Int) ?: 0,
                 notes                = (state.data["notes"] as? String) ?: "",
                 isSubmitting         = state.isSubmitting,
                 onBumpChange         = { vm.updateField("bump", it) },
@@ -205,6 +206,7 @@ fun ScoutScreen(
                 onDriverSkillChange  = { vm.updateField("driver_skill", it) },
                 onAclimbLevelChange  = { vm.updateField("aclimb_level", it) },
                 onEclimbLevelChange  = { vm.updateField("eclimb_level", it) },
+                onFuelPercentChange  = { vm.updateField("fuel_percent", it) },
                 onNotesChange        = { vm.updateField("notes", it) },
                 onSubmit             = { vm.submitData(onSuccess = onFinish) }
             )

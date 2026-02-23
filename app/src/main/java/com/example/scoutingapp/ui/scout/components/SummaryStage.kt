@@ -41,6 +41,7 @@ fun SummaryStage(
     driverSkill: Int,       // 1–5
     aclimbLevel: Int,       // 0–3
     eclimbLevel: Int,       // 0–3
+    fuelPercent: Int,       // 0–100
     notes: String,
     isSubmitting: Boolean = false,
     // Callbacks
@@ -51,6 +52,7 @@ fun SummaryStage(
     onDriverSkillChange: (Int) -> Unit,
     onAclimbLevelChange: (Int) -> Unit,
     onEclimbLevelChange: (Int) -> Unit,
+    onFuelPercentChange: (Int) -> Unit,
     onNotesChange: (String) -> Unit,
     onSubmit: () -> Unit
 ) {
@@ -138,14 +140,12 @@ fun SummaryStage(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            // Big star rating row
-                            // Red (1) → Green (5), using alliance reds/greens already in the app
                             val skillColors = listOf(
-                                Color(0xFFDC143C), // 1 — alliance red
-                                Color(0xFFB05A2A), // 2 — burnt orange-brown
-                                Color(0xFFEBB302), // 3 — ACCENT yellow (neutral midpoint)
-                                Color(0xFF7CB342), // 4 — yellow-green
-                                Color(0xFF4CAF50)  // 5 — GREEN
+                                Color(0xFFDC143C),
+                                Color(0xFFB05A2A),
+                                Color(0xFFEBB302),
+                                Color(0xFF7CB342),
+                                Color(0xFF4CAF50)
                             )
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -173,7 +173,6 @@ fun SummaryStage(
                                     }
                                 }
                             }
-                            // Label row
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween
@@ -209,7 +208,7 @@ fun SummaryStage(
                     }
                 }
 
-                // ── CENTER COLUMN: Robot Capabilities ─────────────────────
+                // ── CENTER COLUMN: Robot Capabilities + Fuel ──────────────
                 Column(
                     modifier = Modifier
                         .weight(1f)
@@ -258,6 +257,39 @@ fun SummaryStage(
                         }
                     }
 
+                    SectionCard(
+                        title = "Fuel Contribution",
+                        icon = null,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                text = "Est. % of alliance fuel scored by this robot",
+                                color = TEXT_DIM,
+                                fontSize = 12.sp
+                            )
+                            Slider(
+                                value = fuelPercent.toFloat(),
+                                onValueChange = { onFuelPercentChange(it.toInt()) },
+                                valueRange = 0f..100f,
+                                steps = 99,
+                                colors = SliderDefaults.colors(
+                                    thumbColor = allianceLight,
+                                    activeTrackColor = allianceLight,
+                                    inactiveTrackColor = UNSELECTED
+                                ),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Text(
+                                text = "$fuelPercent%",
+                                color = TEXT,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 20.sp,
+                                modifier = Modifier.align(Alignment.CenterHorizontally)
+                            )
+                        }
+                    }
+
                     Spacer(Modifier.weight(1f))
                 }
 
@@ -276,7 +308,7 @@ fun SummaryStage(
                         ClimbSelector(
                             selectedLevel = aclimbLevel,
                             onLevelChange = onAclimbLevelChange,
-                            accentColor = Color(0xFF64B5F6)  // blue tint for auto
+                            accentColor = Color(0xFF64B5F6)
                         )
                     }
 

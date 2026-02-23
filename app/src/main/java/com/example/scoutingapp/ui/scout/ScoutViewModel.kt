@@ -70,6 +70,7 @@ data class ScoutDataPayload(
     @SerialName("driver_skill") val driverSkill: Int,
     @SerialName("aclimb_level") val aclimbLevel: Int,
     @SerialName("eclimb_level") val eclimbLevel: Int,
+    @SerialName("fuel_percent") val fuelPercent: Int,
     val notes: String,
     @SerialName("avg_intake") val avgIntake: Double,
     @SerialName("avg_shoot") val avgShoot: Double,
@@ -145,6 +146,7 @@ class ScoutViewModel(
                 "driver_skill" to 3,
                 "aclimb_level" to 0,
                 "eclimb_level" to 0,
+                "fuel_percent" to 0,
                 "notes" to "",
 
                 // Averages (calculated at end)
@@ -308,11 +310,12 @@ class ScoutViewModel(
                     driverSkill  = d["driver_skill"] as? Int ?: 3,
                     aclimbLevel  = d["aclimb_level"] as? Int ?: 0,
                     eclimbLevel  = d["eclimb_level"] as? Int ?: 0,
+                    fuelPercent  = d["fuel_percent"] as? Int ?: 0,
                     notes        = d["notes"] as? String ?: "",
                     avgIntake    = (d["avg_intake"] as? Double) ?: 0.0,
                     avgShoot     = (d["avg_shoot"] as? Double) ?: 0.0,
                     avgDefend    = (d["avg_defend"] as? Double) ?: 0.0,
-                    scouterName  = uiState.scouterName  // pulled from state, not data map
+                    scouterName  = uiState.scouterName
                 )
 
                 val scoutPosition = parsePositionLabel(uiState.positionLabel)
