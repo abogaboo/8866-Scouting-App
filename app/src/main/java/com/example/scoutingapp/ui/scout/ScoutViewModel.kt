@@ -165,7 +165,7 @@ class ScoutViewModel(
     }
 
     fun addTime(action: String, additionalMs: Long) {
-        if (additionalMs < 300L) return
+        if (additionalMs < 200L) return
 
         val newTotals = uiState.timeTotals.toMutableMap()
         val newCounts = uiState.timeCounts.toMutableMap()
