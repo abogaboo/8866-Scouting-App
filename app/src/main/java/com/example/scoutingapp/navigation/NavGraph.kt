@@ -23,58 +23,52 @@ fun AppNavGraph(
     startDestination: String = AppRoutes.HOME
 ) {
     val navController = rememberNavController()
-    val context = LocalContext.current
+    val context       = LocalContext.current
+    val configStore   = remember { DeviceConfigStore(context) }
 
-    val configStore = remember { DeviceConfigStore(context) }
+    NavHost(navController = navController, startDestination = startDestination) {
 
-    NavHost(
-        navController = navController,
-        startDestination = startDestination
-    ) {
-
-        /* ---------------- HOME ---------------- */
+        /* ── HOME ─────────────────────────────────────────────────────────── */
         composable(AppRoutes.HOME) {
             val homeViewModel = remember { HomeViewModel(configStore = configStore) }
 
             HomeScreen(
-                viewModel = homeViewModel,
+                viewModel        = homeViewModel,
                 onScoutNextMatch = {
                     homeViewModel.scoutNextMatch(
                         onNavigate = { matchId, teamNumber, scouterName ->
-                            val encodedName = URLEncoder.encode(scouterName, "UTF-8")
-                            navController.navigate("${AppRoutes.SCOUT}/$matchId/$teamNumber?scouterName=$encodedName")
+                            val encoded = URLEncoder.encode(scouterName, "UTF-8")
+                            navController.navigate("${AppRoutes.SCOUT}/$matchId/$teamNumber?scouterName=$encoded")
                         }
                     )
                 },
-                onScoutManually = {
-                    navController.navigate(AppRoutes.MANUAL_SCOUT)
-                },
-                onNavigateToData = { navController.navigate(AppRoutes.DATA) },
+                onScoutManually  = { navController.navigate(AppRoutes.MANUAL_SCOUT) },
+                onNavigateToData = { navController.navigate(AppRoutes.DATA) }
             )
         }
 
-        /* ---------------- MANUAL SCOUT ---------------- */
+        /* ── MANUAL SCOUT ─────────────────────────────────────────────────── */
         composable(AppRoutes.MANUAL_SCOUT) {
             com.example.scoutingapp.ui.home.ManualScoutScreen(
-                configStore = configStore,
-                onNavigateToScout = { competition, matchId, teamNumber, position, scouterName ->
-                    val encodedName = URLEncoder.encode(scouterName, "UTF-8")
-                    navController.navigate("${AppRoutes.SCOUT}/$matchId/$teamNumber?scouterName=$encodedName")
+                configStore       = configStore,
+                onNavigateToScout = { _, matchId, teamNumber, _, scouterName ->
+                    val encoded = URLEncoder.encode(scouterName, "UTF-8")
+                    navController.navigate("${AppRoutes.SCOUT}/$matchId/$teamNumber?scouterName=$encoded")
                 },
                 onCancel = { navController.popBackStack() }
             )
         }
 
-        /* ---------------- SCOUT ---------------- */
+        /* ── SCOUT ────────────────────────────────────────────────────────── */
         composable(
-            route = "${AppRoutes.SCOUT}/{matchId}/{teamNumber}?scouterName={scouterName}",
+            route     = "${AppRoutes.SCOUT}/{matchId}/{teamNumber}?scouterName={scouterName}",
             arguments = listOf(
-                navArgument("matchId") { type = NavType.IntType },
-                navArgument("teamNumber") { type = NavType.IntType },
+                navArgument("matchId")     { type = NavType.IntType },
+                navArgument("teamNumber")  { type = NavType.IntType },
                 navArgument("scouterName") {
-                    type = NavType.StringType
+                    type         = NavType.StringType
                     defaultValue = ""
-                    nullable = true
+                    nullable     = true
                 }
             )
         ) { backStackEntry ->
@@ -86,7 +80,7 @@ fun AppNavGraph(
             val homeViewModel = remember { HomeViewModel(configStore = configStore) }
             val deviceConfig by homeViewModel.deviceConfig.collectAsState()
 
-            val competition = deviceConfig.competition.key
+            val competition   = deviceConfig.competition.key
             val positionLabel = when (deviceConfig.scoutPosition) {
                 com.example.scoutingapp.data.config.ScoutPosition.RED_1  -> "Red 1"
                 com.example.scoutingapp.data.config.ScoutPosition.RED_2  -> "Red 2"
@@ -106,22 +100,19 @@ fun AppNavGraph(
             )
         }
 
-        /* ---------------- DATA ---------------- */
+        /* ── DATA ─────────────────────────────────────────────────────────── */
         composable(AppRoutes.DATA) {
             val homeViewModel = remember { HomeViewModel(configStore = configStore) }
             val deviceConfig by homeViewModel.deviceConfig.collectAsState()
             val competition = deviceConfig.competition.key
 
             DataScreen(
-                competition = competition,
+                competition      = competition,
                 onNavigateToHome = {
                     navController.navigate(AppRoutes.HOME) {
                         popUpTo(AppRoutes.HOME) { inclusive = false }
                         launchSingleTop = true
                     }
-                },
-                onTeamOpen = { matchId, position, team ->
-                    navController.navigate("${AppRoutes.SCOUT}/$matchId/$team?scouterName=")
                 }
             )
         }

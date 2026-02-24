@@ -4,8 +4,8 @@ import android.util.Log
 import com.example.scoutingapp.data.supabase.SupabaseClientProvider
 import com.example.scoutingapp.ui.data.IDataRepository
 import com.example.scoutingapp.ui.data.MatchGroup
+import com.example.scoutingapp.ui.data.TeamAggregate
 import com.example.scoutingapp.ui.data.TeamChip
-import com.example.scoutingapp.ui.data.TeamDetail
 import com.example.scoutingapp.ui.data.TeamPosition
 import com.example.scoutingapp.ui.data.TeamSelection
 import io.github.jan.supabase.postgrest.from
@@ -20,8 +20,12 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 
+// ── Serializable helpers ──────────────────────────────────────────────────────
+
 @Serializable
 private data class ScoutedId(val id: Int)
+
+// ── Repository ────────────────────────────────────────────────────────────────
 
 class DataRepository(
     private val competition: String,
@@ -39,10 +43,11 @@ class DataRepository(
         TeamPosition.BLUE3 -> "${competition}_blue3_data"
     }
 
+    // ── fetchAllMatches ───────────────────────────────────────────────────────
+
     override suspend fun fetchAllMatches(competition: String, query: String): List<MatchGroup> {
         return try {
             coroutineScope {
-                // Fetch quals table
                 val qualsDeferred = async {
                     supabase.supabase
                         .from(qualsTable())
@@ -51,21 +56,17 @@ class DataRepository(
                         .sortedBy { it.id }
                 }
 
-                // Fetch scouted match IDs for all 6 positions in parallel
                 val scoutedDeferred = TeamPosition.values().associateWith { pos ->
                     async {
                         try {
-                            val table = dataTable(pos)
-                            val ids = supabase.supabase
-                                .from(table)
+                            supabase.supabase
+                                .from(dataTable(pos))
                                 .select(columns = Columns.list("id"))
                                 .decodeList<ScoutedId>()
                                 .map { it.id }
                                 .toSet()
-                            Log.d("DataRepository", "Table $table scouted IDs: $ids")
-                            ids
                         } catch (e: Exception) {
-                            Log.w("DataRepository", "Failed to fetch scouted IDs for $pos from ${dataTable(pos)}: ${e.message}")
+                            Log.w("DataRepository", "Failed scouted IDs for $pos: ${e.message}")
                             emptySet<Int>()
                         }
                     }
@@ -103,33 +104,177 @@ class DataRepository(
                     }
             }
         } catch (e: Exception) {
-            Log.e("SupabaseDataRepo", "fetchAllMatches failed: ${e.message}", e)
+            Log.e("DataRepository", "fetchAllMatches failed: ${e.message}", e)
             emptyList()
         }
     }
 
-    override suspend fun fetchDetail(competition: String, sel: TeamSelection): TeamDetail {
+    // ── fetchTeamAggregate ────────────────────────────────────────────────────
+
+    /**
+     * Aggregates all scouted data rows for [teamNumber] in this competition.
+     *
+     * Strategy:
+     * 1. Fetch the full quals schedule (already needed by fetchAllMatches so likely cached by Supabase).
+     * 2. For each of the 6 position columns, collect every matchId where that team appears.
+     * 3. For each (matchId, position) pair, fetch the scouted row from the data table if it exists.
+     * 4. Aggregate all rows into TeamAggregate.
+     *
+     * All 6 position lookups are fired in parallel.
+     */
+    override suspend fun fetchTeamAggregate(competition: String, teamNumber: Int): TeamAggregate? {
         return try {
-            val raw: List<JsonObject> = supabase.supabase
-                .from(dataTable(sel.position))
-                .select {
-                    filter { eq("id", sel.matchId) }
-                }
-                .decodeList()
+            coroutineScope {
+                // Step 1: fetch quals to find which matches this team played and in which position
+                val quals = supabase.supabase
+                    .from(qualsTable())
+                    .select()
+                    .decodeList<QualMatch>()
 
-            val obj = raw.firstOrNull() ?: return TeamDetail(emptyMap())
-
-            val fields: Map<String, Any?> = obj.entries.associate { (k, v) ->
-                k to when (v) {
-                    is JsonNull      -> null
-                    is JsonPrimitive -> v.booleanOrNull ?: v.intOrNull ?: v.doubleOrNull ?: v.content
-                    else             -> v.toString()
+                // Step 2: collect (matchId -> TeamPosition) for this team
+                val matchPositionPairs = mutableListOf<Pair<Int, TeamPosition>>()
+                for (m in quals) {
+                    if (m.red1_team  == teamNumber) matchPositionPairs += m.id to TeamPosition.RED1
+                    if (m.red2_team  == teamNumber) matchPositionPairs += m.id to TeamPosition.RED2
+                    if (m.red3_team  == teamNumber) matchPositionPairs += m.id to TeamPosition.RED3
+                    if (m.blue1_team == teamNumber) matchPositionPairs += m.id to TeamPosition.BLUE1
+                    if (m.blue2_team == teamNumber) matchPositionPairs += m.id to TeamPosition.BLUE2
+                    if (m.blue3_team == teamNumber) matchPositionPairs += m.id to TeamPosition.BLUE3
                 }
+
+                if (matchPositionPairs.isEmpty()) {
+                    Log.w("DataRepository", "Team $teamNumber not found in quals schedule")
+                    return@coroutineScope null
+                }
+
+                // Step 3: fetch each scouted row in parallel, grouped by position table
+                // Group by position to minimise the number of round-trips
+                val grouped = matchPositionPairs.groupBy { it.second }
+                val rowDeferreds = grouped.map { (pos, pairs) ->
+                    async {
+                        val ids = pairs.map { it.first }
+                        try {
+                            supabase.supabase
+                                .from(dataTable(pos))
+                                .select {
+                                    filter { isIn("id", ids) }
+                                }
+                                .decodeList<JsonObject>()
+                        } catch (e: Exception) {
+                            Log.w("DataRepository", "Failed fetching rows for $pos: ${e.message}")
+                            emptyList()
+                        }
+                    }
+                }
+
+                val allRows: List<JsonObject> = rowDeferreds.flatMap { it.await() }
+
+                if (allRows.isEmpty()) {
+                    // Team is in the schedule but nothing scouted yet
+                    return@coroutineScope TeamAggregate(
+                        teamNumber          = teamNumber,
+                        matchesScoutedCount = 0,
+                        preloadPct          = 0.0,
+                        onFieldPct          = 0.0,
+                        wonAutoPct          = 0.0,
+                        wonMatchPct         = 0.0,
+                        bump                = false,
+                        trench              = false,
+                        groundIntake        = false,
+                        station             = false,
+                        avgIntake           = 0.0,
+                        avgShoot            = 0.0,
+                        avgDefend           = 0.0,
+                        avgFuelPercent      = 0.0,
+                        avgDriverSkill      = 0.0,
+                        avgAclimb           = 0.0,
+                        avgEclimb           = 0.0,
+                        avgFuelPerMatch     = 0.0,
+                        notes               = emptyList()
+                    )
+                }
+
+                // Step 4: aggregate
+                aggregate(teamNumber, allRows)
             }
-            TeamDetail(fields)
         } catch (e: Exception) {
-            Log.e("SupabaseDataRepo", "fetchDetail failed: ${e.message}", e)
-            TeamDetail(emptyMap())
+            Log.e("DataRepository", "fetchTeamAggregate failed: ${e.message}", e)
+            null
         }
+    }
+
+    // ── Aggregation logic ─────────────────────────────────────────────────────
+
+    private fun aggregate(teamNumber: Int, rows: List<JsonObject>): TeamAggregate {
+        val n = rows.size
+
+        // Helpers to extract typed values from JsonObject
+        fun JsonObject.bool(key: String): Boolean? =
+            (this[key] as? JsonPrimitive)?.booleanOrNull
+
+        fun JsonObject.int(key: String): Int? =
+            (this[key] as? JsonPrimitive)?.intOrNull
+
+        fun JsonObject.double(key: String): Double? =
+            (this[key] as? JsonPrimitive)?.doubleOrNull
+                ?: (this[key] as? JsonPrimitive)?.intOrNull?.toDouble()
+
+        fun JsonObject.str(key: String): String? =
+            (this[key] as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content
+
+        // Percentage booleans: count trues / n * 100
+        fun pct(key: String) = rows.count { it.bool(key) == true }.toDouble() / n * 100.0
+
+        // Majority vote: true if trueCount >= falseCount (ties go to true)
+        fun majority(key: String): Boolean {
+            val trues = rows.count { it.bool(key) == true }
+            return trues >= (n - trues)
+        }
+
+        // Numeric average (skip nulls)
+        fun avg(key: String, extractor: (JsonObject) -> Double?): Double {
+            val vals = rows.mapNotNull { extractor(it) }
+            return if (vals.isEmpty()) 0.0 else vals.average()
+        }
+
+        fun round1(d: Double) = (d * 10).toLong() / 10.0
+
+        // Fuel per match: for each row, estimate = allianceFuelScore * fuelPercent / 100
+        val fuelPerMatchVals = rows.mapNotNull { row ->
+            val score = row.int("alliance_fuel_score")?.toDouble()
+                ?: row.double("alliance_fuel_score")
+            val pctVal = row.int("fuel_percent")?.toDouble()
+                ?: row.double("fuel_percent")
+            if (score != null && pctVal != null) score * pctVal / 100.0
+            else null
+        }
+        val avgFuelPerMatch = if (fuelPerMatchVals.isEmpty()) 0.0
+        else fuelPerMatchVals.average()
+
+        val notes = rows.mapNotNull { row ->
+            row.str("notes")?.takeIf { it.isNotBlank() }
+        }
+
+        return TeamAggregate(
+            teamNumber          = teamNumber,
+            matchesScoutedCount = n,
+            preloadPct          = round1(pct("preload")),
+            onFieldPct          = round1(pct("on_field")),
+            wonAutoPct          = round1(pct("won_auto")),
+            wonMatchPct         = round1(pct("won_match")),
+            bump                = majority("bump"),
+            trench              = majority("trench"),
+            groundIntake        = majority("ground_intake"),
+            station             = majority("station"),
+            avgIntake           = round1(avg("avg_intake")    { it.double("avg_intake") }),
+            avgShoot            = round1(avg("avg_shoot")     { it.double("avg_shoot") }),
+            avgDefend           = round1(avg("avg_defend")    { it.double("avg_defend") }),
+            avgFuelPercent      = round1(avg("fuel_percent")  { it.double("fuel_percent") }),
+            avgDriverSkill      = round1(avg("driver_skill")  { it.double("driver_skill") }),
+            avgAclimb           = round1(avg("aclimb_level")  { it.double("aclimb_level") }),
+            avgEclimb           = round1(avg("eclimb_level")  { it.double("eclimb_level") }),
+            avgFuelPerMatch     = round1(avgFuelPerMatch),
+            notes               = notes
+        )
     }
 }

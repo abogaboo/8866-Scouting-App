@@ -1,7 +1,6 @@
 package com.example.scoutingapp.ui.data
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -43,38 +42,35 @@ import com.example.scoutingapp.ui.data.components.MatchListPane
 import com.example.scoutingapp.ui.data.components.TeamBreakdownPane
 import kotlinx.coroutines.launch
 
-// ── Palette (mirrors HomeScreen) ──────────────────────────────────────────────
 private val BG       = Color(0xFF2A2A2A)
 private val SURFACE  = Color(0xFF3A3A3A)
-private val CARD     = Color(0xFF444444)
 private val ACCENT   = Color(0xFFEBB302)
 private val TEXT     = Color(0xFFF0F0F0)
 private val TEXT_DIM = Color(0xFFAAAAAA)
 
 /**
  * Tablet master-detail layout.
- * Left: matches list (with ✓ / ✗ status)
- * Right: team breakdown for the selected team (read-only).
+ * Left:  match grid with scouted/unscouted status per robot.
+ * Right: aggregate team breakdown for the selected team number.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DataScreen(
     competition: String,
     onNavigateToHome: () -> Unit = {},
-    onTeamOpen: ((matchId: Int, position: String, team: Int) -> Unit)? = null,
     repository: IDataRepository = remember(competition) { DataRepository(competition) }
 ) {
     val vm: DataViewModel = viewModel(
-        key = "data_$competition",
+        key     = "data_$competition",
         factory = DataViewModel.factory(repository, competition)
     )
     val ui by vm.ui.collectAsState()
 
     val drawerState = rememberDrawerState(DrawerValue.Closed)
-    val scope = rememberCoroutineScope()
+    val scope       = rememberCoroutineScope()
 
     ModalNavigationDrawer(
-        drawerState = drawerState,
+        drawerState  = drawerState,
         drawerContent = {
             ModalDrawerSheet(drawerContainerColor = SURFACE) {
                 Spacer(Modifier.height(16.dp))
@@ -133,9 +129,7 @@ fun DataScreen(
                             Icon(Icons.Default.Menu, contentDescription = "Menu", tint = TEXT)
                         }
                     },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = Color(0xFF1A1A1A)
-                    )
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF1A1A1A))
                 )
             }
         ) { padding ->
@@ -146,7 +140,7 @@ fun DataScreen(
                     .padding(padding)
                     .padding(16.dp)
             ) {
-                // LEFT: Matches & statuses (fixed width on tablet)
+                // LEFT: match list with scouted status chips
                 MatchListPane(
                     ui            = ui,
                     onQueryChange = vm::onQueryChange,
@@ -158,13 +152,12 @@ fun DataScreen(
 
                 Spacer(Modifier.width(16.dp))
 
-                // RIGHT: Detail
+                // RIGHT: aggregate breakdown for selected team
                 TeamBreakdownPane(
                     selection = ui.selection,
-                    detail    = ui.detail,
-                    loading   = ui.detailLoading,
-                    onRefresh = { vm.reloadDetail() },
-                    onOpen    = onTeamOpen,
+                    aggregate = ui.aggregate,
+                    loading   = ui.aggregateLoading,
+                    onRefresh = { vm.reloadAggregate() },
                     modifier  = Modifier
                         .weight(1f)
                         .fillMaxHeight()
@@ -172,8 +165,6 @@ fun DataScreen(
             }
         }
 
-        LaunchedEffect(competition) {
-            vm.load()
-        }
+        LaunchedEffect(competition) { vm.load() }
     }
 }

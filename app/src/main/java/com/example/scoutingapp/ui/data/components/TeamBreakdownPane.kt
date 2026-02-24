@@ -1,6 +1,7 @@
 package com.example.scoutingapp.ui.data.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,9 +14,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -24,203 +24,237 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.example.scoutingapp.ui.data.TeamDetail
+import androidx.compose.ui.unit.sp
+import com.example.scoutingapp.ui.data.TeamAggregate
 import com.example.scoutingapp.ui.data.TeamSelection
+
+// ── Colour palette (mirrors rest of app) ─────────────────────────────────────
+private val CARD_BG    = Color(0xFF424242)
+private val PANE_BG    = Color(0xFF2E2E2E)
+private val LABEL_CLR  = Color(0xFFBDBDBD)
+private val VALUE_CLR  = Color.White
+private val DIM_CLR    = Color(0xFF888888)
+private val ACCENT_CLR = Color(0xFF82B1FF)
+private val YES_CLR    = Color(0xFFB2FF59)
+private val NO_CLR     = Color(0xFFFF8A80)
+private val SECTION_CLR = Color(0xFF555555)
 
 @Composable
 fun TeamBreakdownPane(
     selection: TeamSelection?,
-    detail: TeamDetail?,
+    aggregate: TeamAggregate?,
     loading: Boolean,
     onRefresh: () -> Unit,
-    onOpen: ((matchId: Int, position: String, team: Int) -> Unit)?,
     modifier: Modifier = Modifier
 ) {
     Column(
         modifier = modifier
-            .background(Color(0xFF2E2E2E), RoundedCornerShape(16.dp))
+            .background(PANE_BG, RoundedCornerShape(16.dp))
             .padding(16.dp)
     ) {
-        // Top: team number + actions — pinned, does not scroll
+        // ── Header ────────────────────────────────────────────────────────────
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Text(
-                text = selection?.teamNumber?.toString() ?: "—",
-                color = Color.White,
-                style = MaterialTheme.typography.headlineMedium,
+                text       = if (selection != null) "Team ${selection.teamNumber}" else "—",
+                color      = VALUE_CLR,
+                style      = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.ExtraBold
             )
-            Spacer(Modifier.width(12.dp))
-            AssistChip(onClick = { /* reserved */ }, label = {
-                Text(selection?.position?.name ?: "—")
-            })
-            Spacer(Modifier.weight(1f))
-            OutlinedButton(onClick = { if (selection != null) onRefresh() }) { Text("Refresh") }
-            Spacer(Modifier.width(8.dp))
-            if (selection != null && onOpen != null) {
-                Button(onClick = {
-                    onOpen(selection.matchId, selection.position.name, selection.teamNumber)
-                }) { Text("Open…") }
+            if (aggregate != null) {
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    text     = "${aggregate.matchesScoutedCount} match${if (aggregate.matchesScoutedCount != 1) "es" else ""} scouted",
+                    color    = DIM_CLR,
+                    fontSize = 13.sp
+                )
             }
+            Spacer(Modifier.weight(1f))
+            OutlinedButton(
+                onClick  = { if (selection != null) onRefresh() },
+                enabled  = selection != null && !loading
+            ) { Text("Refresh") }
         }
 
         Spacer(Modifier.height(12.dp))
 
-        if (selection == null) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("Select a team from the left.", color = Color.LightGray)
+        // ── Body ──────────────────────────────────────────────────────────────
+        when {
+            selection == null -> {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("Select a team from the left.", color = DIM_CLR)
+                }
             }
-            return
-        }
 
-        if (loading) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
+            loading -> {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = ACCENT_CLR)
+                }
             }
-            return
-        }
 
-        val fields = detail?.fields ?: emptyMap()
+            aggregate == null -> {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("No data available.", color = DIM_CLR)
+                }
+            }
 
-        // Scrollable grid of cards
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-        ) {
-            Row(Modifier.fillMaxWidth()) {
-                StatCard(
-                    title = "Auto Won",
-                    value = fields.boolStr("won_auto"),
-                    modifier = Modifier.weight(1f)
-                )
-                Spacer(Modifier.width(12.dp))
-                StatCard(
-                    title = "Fuel %",
-                    value = fields.intOrDash("fuel_percent")?.let { "$it%" } ?: "—",
-                    modifier = Modifier.weight(1f)
-                )
+            aggregate.matchesScoutedCount == 0 -> {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("No scouted matches yet for this team.", color = DIM_CLR)
+                }
             }
-            Spacer(Modifier.height(12.dp))
-            Row(Modifier.fillMaxWidth()) {
-                StatCard(
-                    title = "Avg Intake",
-                    value = fields.intOrDash("avg_intake")?.toString() ?: "—",
-                    modifier = Modifier.weight(1f)
-                )
-                Spacer(Modifier.width(12.dp))
-                StatCard(
-                    title = "Avg Shoot",
-                    value = fields.intOrDash("avg_shoot")?.toString() ?: "—",
-                    modifier = Modifier.weight(1f)
-                )
-            }
-            Spacer(Modifier.height(12.dp))
-            Row(Modifier.fillMaxWidth()) {
-                StatCard(
-                    title = "Driver Ability",
-                    value = fields.intOrDash("driver_ability")?.toString() ?: "—",
-                    modifier = Modifier.weight(1f)
-                )
-                Spacer(Modifier.width(12.dp))
-                StatCard(
-                    title = "On Field",
-                    value = fields.boolStr("on_field"),
-                    modifier = Modifier.weight(1f)
-                )
-            }
-            Spacer(Modifier.height(12.dp))
-            Row(Modifier.fillMaxWidth()) {
-                StatCard(
-                    title = "Preload",
-                    value = fields.boolStr("preload"),
-                    modifier = Modifier.weight(1f)
-                )
-                Spacer(Modifier.width(12.dp))
-                StatCard(
-                    title = "Final Fuel",
-                    value = fields.intOrDash("match_final_fuel")?.toString() ?: "—",
-                    modifier = Modifier.weight(1f)
-                )
-            }
-            Spacer(Modifier.height(12.dp))
-            Row(Modifier.fillMaxWidth()) {
-                StatCard(
-                    title = "Auto Climb",
-                    value = fields.intOrDash("aclimb_level")?.toString() ?: "—",
-                    modifier = Modifier.weight(1f)
-                )
-                Spacer(Modifier.width(12.dp))
-                StatCard(
-                    title = "End Climb",
-                    value = fields.intOrDash("eclimb_level")?.toString() ?: "—",
-                    modifier = Modifier.weight(1f)
-                )
-            }
-            Spacer(Modifier.height(12.dp))
-            StatCard(
-                title = "Win Percent",
-                value = fields.boolStr("won_match"),
-                modifier = Modifier.fillMaxWidth()
-            )
-            Spacer(Modifier.height(12.dp))
 
-            // Notes section
-            StatCard(
-                title = "Notes",
-                value = fields.stringOrDash("notes"),
-                fullHeight = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            Spacer(Modifier.height(12.dp))
+            else -> AggregateContent(aggregate)
         }
     }
 }
 
 @Composable
-private fun StatCard(
-    title: String,
-    value: String,
-    modifier: Modifier = Modifier,
-    fullHeight: Boolean = false
-) {
-    Surface(
-        color = Color(0xFF424242),
-        shape = RoundedCornerShape(12.dp),
-        tonalElevation = 0.dp,
-        modifier = modifier
+private fun AggregateContent(agg: TeamAggregate) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Column(Modifier.padding(16.dp)) {
-            Text(title, color = Color.LightGray, style = MaterialTheme.typography.labelLarge)
-            Spacer(Modifier.height(6.dp))
+        // ── Section: Match Outcomes ───────────────────────────────────────────
+        SectionHeader("Match Outcomes")
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            StatCard("Win Rate",      "${agg.wonMatchPct.fmt()}%", modifier = Modifier.weight(1f))
+            StatCard("Auto Win Rate", "${agg.wonAutoPct.fmt()}%",  modifier = Modifier.weight(1f))
+            StatCard("On Field",      "${agg.onFieldPct.fmt()}%",  modifier = Modifier.weight(1f))
+            StatCard("Has Preload",   "${agg.preloadPct.fmt()}%",  modifier = Modifier.weight(1f))
+        }
+
+        // ── Section: Activity Averages ────────────────────────────────────────
+        SectionHeader("Activity Averages (sec/action)")
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            StatCard("Avg Intake",  agg.avgIntake.fmt(),  modifier = Modifier.weight(1f))
+            StatCard("Avg Shoot",   agg.avgShoot.fmt(),   modifier = Modifier.weight(1f))
+            StatCard("Avg Defend",  agg.avgDefend.fmt(),  modifier = Modifier.weight(1f))
+        }
+
+        // ── Section: Robot Capabilities ───────────────────────────────────────
+        SectionHeader("Robot Capabilities")
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            BoolCard("Over Bump",      agg.bump,         modifier = Modifier.weight(1f))
+            BoolCard("Under Trench",   agg.trench,       modifier = Modifier.weight(1f))
+            BoolCard("Ground Pickup",  agg.groundIntake, modifier = Modifier.weight(1f))
+            BoolCard("Station Intake", agg.station,      modifier = Modifier.weight(1f))
+        }
+
+        // ── Section: Climb & Driver ───────────────────────────────────────────
+        SectionHeader("Climb & Driver")
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            StatCard("Auto Climb Lvl", agg.avgAclimb.fmt(),      modifier = Modifier.weight(1f))
+            StatCard("End Climb Lvl",  agg.avgEclimb.fmt(),      modifier = Modifier.weight(1f))
+            StatCard("Driver Skill",   agg.avgDriverSkill.fmt(), modifier = Modifier.weight(1f))
+        }
+
+        // ── Section: Fuel ─────────────────────────────────────────────────────
+        SectionHeader("Fuel")
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            StatCard("Avg Fuel %",        "${agg.avgFuelPercent.fmt()}%", modifier = Modifier.weight(1f))
+            StatCard("Est. Fuel/Match",   agg.avgFuelPerMatch.fmt(),      modifier = Modifier.weight(1f))
+        }
+
+        // ── Section: Notes ────────────────────────────────────────────────────
+        SectionHeader("Scouter Notes (${agg.notes.size})")
+        if (agg.notes.isEmpty()) {
+            Text("No notes recorded.", color = DIM_CLR, fontSize = 13.sp,
+                modifier = Modifier.padding(start = 4.dp))
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                agg.notes.forEachIndexed { i, note ->
+                    NoteCard(index = i + 1, text = note)
+                }
+            }
+        }
+
+        Spacer(Modifier.height(8.dp))
+    }
+}
+
+// ── Sub-components ────────────────────────────────────────────────────────────
+
+@Composable
+private fun SectionHeader(title: String) {
+    Column {
+        Text(
+            text       = title.uppercase(),
+            color      = ACCENT_CLR,
+            fontSize   = 11.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.5.sp
+        )
+        HorizontalDivider(color = SECTION_CLR, thickness = 1.dp,
+            modifier = Modifier.padding(top = 4.dp))
+    }
+}
+
+@Composable
+private fun StatCard(title: String, value: String, modifier: Modifier = Modifier) {
+    Surface(color = CARD_BG, shape = RoundedCornerShape(12.dp), modifier = modifier) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+            Text(title, color = LABEL_CLR, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+            Spacer(Modifier.height(4.dp))
             Text(
-                value,
-                color = Color.White,
-                style = if (fullHeight) MaterialTheme.typography.bodyLarge
-                else MaterialTheme.typography.headlineSmall,
-                fontWeight = if (fullHeight) FontWeight.Normal else FontWeight.Bold
+                text       = value,
+                color      = VALUE_CLR,
+                fontSize   = 22.sp,
+                fontWeight = FontWeight.Bold
             )
         }
     }
 }
 
-// Field helpers
-private fun Map<String, Any?>.intOrDash(key: String): Int? =
-    (this[key] as? Number)?.toInt()
-
-private fun Map<String, Any?>.stringOrDash(key: String): String =
-    when (val v = this[key]) {
-        null -> "—"
-        is String -> if (v.isBlank()) "—" else v
-        is Number, is Boolean -> v.toString()
-        else -> v.toString()
+@Composable
+private fun BoolCard(title: String, value: Boolean, modifier: Modifier = Modifier) {
+    Surface(color = CARD_BG, shape = RoundedCornerShape(12.dp), modifier = modifier) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+            Text(title, color = LABEL_CLR, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text       = if (value) "Yes" else "No",
+                color      = if (value) YES_CLR else NO_CLR,
+                fontSize   = 22.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
     }
+}
 
-private fun Map<String, Any?>.boolStr(key: String): String =
-    when (val v = this[key]) {
-        is Boolean -> if (v) "Yes" else "No"
-        is Number -> if (v.toInt() != 0) "Yes" else "No"
-        else -> "—"
+@Composable
+private fun NoteCard(index: Int, text: String) {
+    Surface(
+        color  = Color(0xFF383838),
+        shape  = RoundedCornerShape(10.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.Top) {
+            Text(
+                text       = "#$index",
+                color      = DIM_CLR,
+                fontSize   = 12.sp,
+                fontWeight = FontWeight.Bold,
+                modifier   = Modifier.width(28.dp)
+            )
+            Text(
+                text      = text,
+                color     = VALUE_CLR,
+                fontSize  = 13.sp,
+                fontStyle = FontStyle.Normal
+            )
+        }
     }
+}
+
+// ── Formatting helpers ────────────────────────────────────────────────────────
+
+/** Format double to 1 decimal place, stripping trailing ".0" for whole numbers */
+private fun Double.fmt(): String {
+    val s = "%.1f".format(this)
+    return if (s.endsWith(".0")) s.dropLast(2) else s
+}
