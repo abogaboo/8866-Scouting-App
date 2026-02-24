@@ -10,7 +10,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -41,7 +43,7 @@ fun TeamBreakdownPane(
             .background(Color(0xFF2E2E2E), RoundedCornerShape(16.dp))
             .padding(16.dp)
     ) {
-        // Top: team number + actions + (optional) search
+        // Top: team number + actions — pinned, does not scroll
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Text(
                 text = selection?.teamNumber?.toString() ?: "—",
@@ -81,8 +83,12 @@ fun TeamBreakdownPane(
 
         val fields = detail?.fields ?: emptyMap()
 
-        // Grid of cards (2 columns on tablet)
-        Column(Modifier.fillMaxSize()) {
+        // Scrollable grid of cards
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+        ) {
             Row(Modifier.fillMaxWidth()) {
                 StatCard(
                     title = "Auto Won",
@@ -168,8 +174,10 @@ fun TeamBreakdownPane(
                 title = "Notes",
                 value = fields.stringOrDash("notes"),
                 fullHeight = true,
-                modifier = Modifier.fillMaxWidth().weight(1f, fill = false)
+                modifier = Modifier.fillMaxWidth()
             )
+
+            Spacer(Modifier.height(12.dp))
         }
     }
 }
