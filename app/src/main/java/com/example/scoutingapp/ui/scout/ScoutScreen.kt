@@ -30,11 +30,11 @@ fun ScoutScreen(
 
     LaunchedEffect(competition, matchId, teamNumber, positionLabel, scouterName) {
         vm.initialize(
-            competition = competition,
-            matchId = matchId,
-            teamNumber = teamNumber,
+            competition   = competition,
+            matchId       = matchId,
+            teamNumber    = teamNumber,
             positionLabel = positionLabel,
-            scouterName = scouterName
+            scouterName   = scouterName
         )
     }
 
@@ -186,29 +186,33 @@ fun ScoutScreen(
 
         is ScoutStage.Summary -> {
             SummaryStage(
-                teamNumber           = state.teamNumber,
-                matchId              = state.matchId,
-                positionLabel        = state.positionLabel,
-                bump                 = (state.data["bump"] as? Boolean) ?: false,
-                trench               = (state.data["trench"] as? Boolean) ?: false,
-                groundIntake         = (state.data["ground_intake"] as? Boolean) ?: false,
-                station              = (state.data["station"] as? Boolean) ?: false,
-                driverSkill          = (state.data["driver_skill"] as? Int) ?: 3,
-                aclimbLevel          = (state.data["aclimb_level"] as? Int) ?: 0,
-                eclimbLevel          = (state.data["eclimb_level"] as? Int) ?: 0,
-                fuelPercent          = (state.data["fuel_percent"] as? Int) ?: 0,
-                notes                = (state.data["notes"] as? String) ?: "",
-                isSubmitting         = state.isSubmitting,
-                onBumpChange         = { vm.updateField("bump", it) },
-                onTrenchChange       = { vm.updateField("trench", it) },
-                onGroundIntakeChange = { vm.updateField("ground_intake", it) },
-                onStationChange      = { vm.updateField("station", it) },
-                onDriverSkillChange  = { vm.updateField("driver_skill", it) },
-                onAclimbLevelChange  = { vm.updateField("aclimb_level", it) },
-                onEclimbLevelChange  = { vm.updateField("eclimb_level", it) },
-                onFuelPercentChange  = { vm.updateField("fuel_percent", it) },
-                onNotesChange        = { vm.updateField("notes", it) },
-                onSubmit             = { vm.submitData(onSuccess = onFinish) }
+                teamNumber                = state.teamNumber,
+                matchId                   = state.matchId,
+                positionLabel             = state.positionLabel,
+                bump                      = (state.data["bump"] as? Boolean) ?: false,
+                trench                    = (state.data["trench"] as? Boolean) ?: false,
+                groundIntake              = (state.data["ground_intake"] as? Boolean) ?: false,
+                station                   = (state.data["station"] as? Boolean) ?: false,
+                driverSkill               = (state.data["driver_skill"] as? Int) ?: 3,
+                aclimbLevel               = (state.data["aclimb_level"] as? Int) ?: 0,
+                eclimbLevel               = (state.data["eclimb_level"] as? Int) ?: 0,
+                fuelPercent               = (state.data["fuel_percent"] as? Int) ?: 0,
+                allianceFuelScore         = (state.data["alliance_fuel_score"] as? String) ?: "",
+                wonMatch                  = state.data["won_match"] as? Boolean,
+                notes                     = (state.data["notes"] as? String) ?: "",
+                isSubmitting              = state.isSubmitting,
+                onBumpChange              = { vm.updateField("bump", it) },
+                onTrenchChange            = { vm.updateField("trench", it) },
+                onGroundIntakeChange      = { vm.updateField("ground_intake", it) },
+                onStationChange           = { vm.updateField("station", it) },
+                onDriverSkillChange       = { vm.updateField("driver_skill", it) },
+                onAclimbLevelChange       = { vm.updateField("aclimb_level", it) },
+                onEclimbLevelChange       = { vm.updateField("eclimb_level", it) },
+                onFuelPercentChange       = { vm.updateField("fuel_percent", it) },
+                onAllianceFuelScoreChange = { vm.updateField("alliance_fuel_score", it) },
+                onWonMatchChange          = { vm.updateField("won_match", it) },
+                onNotesChange             = { vm.updateField("notes", it) },
+                onSubmit                  = { vm.submitData(onSuccess = onFinish) }
             )
         }
     }

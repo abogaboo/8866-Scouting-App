@@ -3,7 +3,10 @@ package com.example.scoutingapp.ui.scout.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Star
@@ -14,7 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -38,10 +41,12 @@ fun SummaryStage(
     trench: Boolean,
     groundIntake: Boolean,
     station: Boolean,
-    driverSkill: Int,       // 1–5
-    aclimbLevel: Int,       // 0–3
-    eclimbLevel: Int,       // 0–3
-    fuelPercent: Int,       // 0–100
+    driverSkill: Int,           // 1–5
+    aclimbLevel: Int,           // 0–3
+    eclimbLevel: Int,           // 0–3
+    fuelPercent: Int,           // 0–100
+    allianceFuelScore: String,  // numeric string
+    wonMatch: Boolean?,         // boolean or null
     notes: String,
     isSubmitting: Boolean = false,
     // Callbacks
@@ -53,6 +58,8 @@ fun SummaryStage(
     onAclimbLevelChange: (Int) -> Unit,
     onEclimbLevelChange: (Int) -> Unit,
     onFuelPercentChange: (Int) -> Unit,
+    onAllianceFuelScoreChange: (String) -> Unit,  // NEW
+    onWonMatchChange: (Boolean) -> Unit,           // NEW
     onNotesChange: (String) -> Unit,
     onSubmit: () -> Unit
 ) {
@@ -60,312 +67,407 @@ fun SummaryStage(
     val allianceColor = if (isRed) Color(0xFFDC143C) else Color(0xFF1565C0)
     val allianceLight = if (isRed) Color(0xFFFF5252) else Color(0xFF42A5F5)
 
-    Box(
+    Column(
         modifier = Modifier
             .fillMaxSize()
             .background(BG)
+            .verticalScroll(rememberScrollState())  // whole-screen scroll
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-
-            // ── Alliance banner ───────────────────────────────────────────
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp)
-                    .background(allianceColor),
-                contentAlignment = Alignment.Center
+        // ── Alliance banner ───────────────────────────────────────────────
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .background(allianceColor),
+            contentAlignment = Alignment.Center
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center,
-                    modifier = Modifier.fillMaxWidth()
+                Text(
+                    text = positionLabel.uppercase(),
+                    color = Color.White.copy(alpha = 0.75f),
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp,
+                    letterSpacing = 3.sp
+                )
+                Spacer(Modifier.width(24.dp))
+                Text(
+                    text = "Team $teamNumber",
+                    color = Color.White,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 26.sp
+                )
+                Spacer(Modifier.width(24.dp))
+                Surface(
+                    color = Color.White.copy(alpha = 0.18f),
+                    shape = RoundedCornerShape(6.dp)
                 ) {
                     Text(
-                        text = positionLabel.uppercase(),
-                        color = Color.White.copy(alpha = 0.75f),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp,
-                        letterSpacing = 3.sp
-                    )
-                    Spacer(Modifier.width(24.dp))
-                    Text(
-                        text = "Team $teamNumber",
+                        text = "QUALS $matchId",
                         color = Color.White,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 26.sp
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
                     )
-                    Spacer(Modifier.width(24.dp))
-                    Surface(
-                        color = Color.White.copy(alpha = 0.18f),
-                        shape = RoundedCornerShape(6.dp)
-                    ) {
-                        Text(
-                            text = "QUALS $matchId",
-                            color = Color.White,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                }
+                Spacer(Modifier.width(24.dp))
+                Text(
+                    text = "MATCH SUMMARY",
+                    color = Color.White.copy(alpha = 0.6f),
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 13.sp,
+                    letterSpacing = 2.sp
+                )
+            }
+        }
+
+        // ── Three-column body ─────────────────────────────────────────────
+        // Use IntrinsicSize.Min so columns size to their content, not to the
+        // (now-unbounded) scroll height.
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.Top
+        ) {
+
+            // ── LEFT COLUMN: Driver Skill + Notes ─────────────────────────
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                SectionCard(
+                    title = "Driver Skill",
+                    icon = Icons.Filled.Star,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val skillColors = listOf(
+                            Color(0xFFDC143C),
+                            Color(0xFFB05A2A),
+                            Color(0xFFEBB302),
+                            Color(0xFF7CB342),
+                            Color(0xFF4CAF50)
                         )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            for (i in 1..5) {
+                                val selected = i <= driverSkill
+                                val buttonColor = if (selected) skillColors[i - 1] else UNSELECTED
+                                Surface(
+                                    color = buttonColor,
+                                    shape = RoundedCornerShape(8.dp),
+                                    onClick = { onDriverSkillChange(i) },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(52.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(
+                                            text = "$i",
+                                            color = if (selected) Color.Black else TEXT_DIM,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            fontSize = 22.sp
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("Poor", color = TEXT_DIM, fontSize = 11.sp)
+                            Text("Excellent", color = TEXT_DIM, fontSize = 11.sp)
+                        }
                     }
-                    Spacer(Modifier.width(24.dp))
-                    Text(
-                        text = "MATCH SUMMARY",
-                        color = Color.White.copy(alpha = 0.6f),
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 13.sp,
-                        letterSpacing = 2.sp
+                }
+
+                SectionCard(
+                    title = "Notes",
+                    icon = null,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    OutlinedTextField(
+                        value = notes,
+                        onValueChange = onNotesChange,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 120.dp),
+                        placeholder = {
+                            Text(
+                                "Put any observations. Keep it informative.",
+                                color = TEXT_DIM,
+                                fontSize = 13.sp
+                            )
+                        },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = TEXT,
+                            unfocusedTextColor = TEXT,
+                            focusedContainerColor = Color(0xFF333333),
+                            unfocusedContainerColor = Color(0xFF333333),
+                            focusedBorderColor = allianceLight,
+                            unfocusedBorderColor = Color(0xFF666666)
+                        ),
+                        maxLines = 8
                     )
                 }
             }
 
-            // ── Three-column body ─────────────────────────────────────────
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .padding(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            // ── CENTER COLUMN: Robot Capabilities + Fuel ──────────────────
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-
-                // ── LEFT COLUMN: Driver Skill + Notes ─────────────────────
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight(),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                SectionCard(
+                    title = "Can Drive Through",
+                    icon = null,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    SectionCard(
-                        title = "Driver Skill",
-                        icon = Icons.Filled.Star,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            val skillColors = listOf(
-                                Color(0xFFDC143C),
-                                Color(0xFFB05A2A),
-                                Color(0xFFEBB302),
-                                Color(0xFF7CB342),
-                                Color(0xFF4CAF50)
-                            )
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                for (i in 1..5) {
-                                    val selected = i <= driverSkill
-                                    val buttonColor = if (selected) skillColors[i - 1] else UNSELECTED
-                                    Surface(
-                                        color = buttonColor,
-                                        shape = RoundedCornerShape(8.dp),
-                                        onClick = { onDriverSkillChange(i) },
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .height(52.dp)
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Text(
-                                                text = "$i",
-                                                color = if (selected) Color.Black else TEXT_DIM,
-                                                fontWeight = FontWeight.ExtraBold,
-                                                fontSize = 22.sp
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text("Poor", color = TEXT_DIM, fontSize = 11.sp)
-                                Text("Excellent", color = TEXT_DIM, fontSize = 11.sp)
-                            }
-                        }
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        BigCheckRow(
+                            label = "Under Trench",
+                            checked = trench,
+                            onCheckedChange = onTrenchChange,
+                            accentColor = allianceLight
+                        )
+                        BigCheckRow(
+                            label = "Over Bump",
+                            checked = bump,
+                            onCheckedChange = onBumpChange,
+                            accentColor = allianceLight
+                        )
                     }
+                }
 
-                    SectionCard(
-                        title = "Notes",
-                        icon = null,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f)
-                    ) {
-                        OutlinedTextField(
-                            value = notes,
-                            onValueChange = onNotesChange,
-                            modifier = Modifier.fillMaxSize(),
-                            placeholder = { Text("Put any observations. Keep it informative.", color = TEXT_DIM, fontSize = 13.sp) },
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedTextColor = TEXT,
-                                unfocusedTextColor = TEXT,
-                                focusedContainerColor = Color(0xFF333333),
-                                unfocusedContainerColor = Color(0xFF333333),
-                                focusedBorderColor = allianceLight,
-                                unfocusedBorderColor = Color(0xFF666666)
+                SectionCard(
+                    title = "Intake Sources",
+                    icon = null,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        BigCheckRow(
+                            label = "Ground Pickup",
+                            checked = groundIntake,
+                            onCheckedChange = onGroundIntakeChange,
+                            accentColor = allianceLight
+                        )
+                        BigCheckRow(
+                            label = "Outpost / Station",
+                            checked = station,
+                            onCheckedChange = onStationChange,
+                            accentColor = allianceLight
+                        )
+                    }
+                }
+
+                SectionCard(
+                    title = "Fuel Contribution",
+                    icon = null,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = "Est. % of alliance fuel scored by this robot",
+                            color = TEXT_DIM,
+                            fontSize = 12.sp
+                        )
+                        Slider(
+                            value = fuelPercent.toFloat(),
+                            onValueChange = { onFuelPercentChange(it.toInt()) },
+                            valueRange = 0f..100f,
+                            steps = 99,
+                            colors = SliderDefaults.colors(
+                                thumbColor = allianceLight,
+                                activeTrackColor = allianceLight,
+                                inactiveTrackColor = UNSELECTED
                             ),
-                            maxLines = 8
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Text(
+                            text = "$fuelPercent%",
+                            color = TEXT,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 20.sp,
+                            modifier = Modifier.align(Alignment.CenterHorizontally)
                         )
                     }
                 }
 
-                // ── CENTER COLUMN: Robot Capabilities + Fuel ──────────────
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight(),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                // ── NEW: Total Alliance Fuel Score ────────────────────────
+                SectionCard(
+                    title = "Total Alliance Fuel Score",
+                    icon = null,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    SectionCard(
-                        title = "Can Drive Through",
-                        icon = null,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            BigCheckRow(
-                                label = "Under Trench",
-                                checked = trench,
-                                onCheckedChange = onTrenchChange,
-                                accentColor = allianceLight
-                            )
-                            BigCheckRow(
-                                label = "Over Bump",
-                                checked = bump,
-                                onCheckedChange = onBumpChange,
-                                accentColor = allianceLight
-                            )
-                        }
-                    }
+                    OutlinedTextField(
+                        value = allianceFuelScore,
+                        onValueChange = { new ->
+                            // allow only digits
+                            if (new.all { it.isDigit() }) onAllianceFuelScoreChange(new)
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = {
+                            Text("Enter score", color = TEXT_DIM, fontSize = 13.sp)
+                        },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = TEXT,
+                            unfocusedTextColor = TEXT,
+                            focusedContainerColor = Color(0xFF333333),
+                            unfocusedContainerColor = Color(0xFF333333),
+                            focusedBorderColor = allianceLight,
+                            unfocusedBorderColor = Color(0xFF666666)
+                        )
+                    )
+                }
+            }
 
-                    SectionCard(
-                        title = "Intake Sources",
-                        icon = null,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            BigCheckRow(
-                                label = "Ground Pickup",
-                                checked = groundIntake,
-                                onCheckedChange = onGroundIntakeChange,
-                                accentColor = allianceLight
-                            )
-                            BigCheckRow(
-                                label = "Outpost / Station",
-                                checked = station,
-                                onCheckedChange = onStationChange,
-                                accentColor = allianceLight
-                            )
-                        }
-                    }
-
-                    SectionCard(
-                        title = "Fuel Contribution",
-                        icon = null,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                text = "Est. % of alliance fuel scored by this robot",
-                                color = TEXT_DIM,
-                                fontSize = 12.sp
-                            )
-                            Slider(
-                                value = fuelPercent.toFloat(),
-                                onValueChange = { onFuelPercentChange(it.toInt()) },
-                                valueRange = 0f..100f,
-                                steps = 99,
-                                colors = SliderDefaults.colors(
-                                    thumbColor = allianceLight,
-                                    activeTrackColor = allianceLight,
-                                    inactiveTrackColor = UNSELECTED
-                                ),
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            Text(
-                                text = "$fuelPercent%",
-                                color = TEXT,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 20.sp,
-                                modifier = Modifier.align(Alignment.CenterHorizontally)
-                            )
-                        }
-                    }
-
-                    Spacer(Modifier.weight(1f))
+            // ── RIGHT COLUMN: Climbing + Won Match + Submit ───────────────
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                SectionCard(
+                    title = "Auto Climb Level",
+                    icon = Icons.Filled.KeyboardArrowUp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    ClimbSelector(
+                        selectedLevel = aclimbLevel,
+                        onLevelChange = onAclimbLevelChange,
+                        accentColor = Color(0xFF64B5F6)
+                    )
                 }
 
-                // ── RIGHT COLUMN: Climbing + Submit ───────────────────────
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight(),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                SectionCard(
+                    title = "Endgame Climb Level",
+                    icon = Icons.Filled.KeyboardArrowUp,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    SectionCard(
-                        title = "Auto Climb Level",
-                        icon = Icons.Filled.KeyboardArrowUp,
+                    ClimbSelector(
+                        selectedLevel = eclimbLevel,
+                        onLevelChange = onEclimbLevelChange,
+                        accentColor = GREEN
+                    )
+                }
+
+                // ── NEW: Won Match? ───────────────────────────────────────
+                SectionCard(
+                    title = "Won Match?",
+                    icon = null,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        ClimbSelector(
-                            selectedLevel = aclimbLevel,
-                            onLevelChange = onAclimbLevelChange,
-                            accentColor = Color(0xFF64B5F6)
-                        )
-                    }
-
-                    SectionCard(
-                        title = "Endgame Climb Level",
-                        icon = Icons.Filled.KeyboardArrowUp,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        ClimbSelector(
-                            selectedLevel = eclimbLevel,
-                            onLevelChange = onEclimbLevelChange,
-                            accentColor = GREEN
-                        )
-                    }
-
-                    Spacer(Modifier.weight(1f))
-
-                    // Submit
-                    Button(
-                        onClick = onSubmit,
-                        enabled = !isSubmitting,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = ACCENT,
-                            contentColor = Color.Black,
-                            disabledContainerColor = ACCENT.copy(alpha = 0.5f),
-                            disabledContentColor = Color.Black.copy(alpha = 0.5f)
-                        ),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(64.dp)
-                    ) {
-                        if (isSubmitting) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Center
-                            ) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(22.dp),
-                                    color = Color.Black,
-                                    strokeWidth = 2.5.dp
+                        // YES button
+                        val yesSelected = wonMatch == true
+                        Surface(
+                            color = if (yesSelected) GREEN else UNSELECTED,
+                            shape = RoundedCornerShape(8.dp),
+                            onClick = { onWonMatchChange(true) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(56.dp)
+                                .then(
+                                    if (yesSelected) Modifier.border(
+                                        1.dp,
+                                        GREEN.copy(alpha = 0.6f),
+                                        RoundedCornerShape(8.dp)
+                                    ) else Modifier
                                 )
-                                Spacer(Modifier.width(12.dp))
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
                                 Text(
-                                    "Submitting...",
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 18.sp
+                                    text = "YES",
+                                    color = if (yesSelected) Color.Black else TEXT_DIM,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 18.sp,
+                                    letterSpacing = 1.sp
                                 )
                             }
-                        } else {
+                        }
+
+                        // NO button
+                        val noSelected = wonMatch == false
+                        Surface(
+                            color = if (noSelected) Color(0xFFDC143C) else UNSELECTED,
+                            shape = RoundedCornerShape(8.dp),
+                            onClick = { onWonMatchChange(false) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(56.dp)
+                                .then(
+                                    if (noSelected) Modifier.border(
+                                        1.dp,
+                                        Color(0xFFDC143C).copy(alpha = 0.6f),
+                                        RoundedCornerShape(8.dp)
+                                    ) else Modifier
+                                )
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = "NO",
+                                    color = if (noSelected) Color.White else TEXT_DIM,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 18.sp,
+                                    letterSpacing = 1.sp
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(4.dp))
+
+                // Submit
+                Button(
+                    onClick = onSubmit,
+                    enabled = !isSubmitting,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = ACCENT,
+                        contentColor = Color.Black,
+                        disabledContainerColor = ACCENT.copy(alpha = 0.5f),
+                        disabledContentColor = Color.Black.copy(alpha = 0.5f)
+                    ),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(64.dp)
+                ) {
+                    if (isSubmitting) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(22.dp),
+                                color = Color.Black,
+                                strokeWidth = 2.5.dp
+                            )
+                            Spacer(Modifier.width(12.dp))
                             Text(
-                                "Submit Match Data",
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 20.sp,
-                                letterSpacing = 0.5.sp
+                                "Submitting...",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 18.sp
                             )
                         }
+                    } else {
+                        Text(
+                            "Submit Match Data",
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 20.sp,
+                            letterSpacing = 0.5.sp
+                        )
                     }
                 }
             }

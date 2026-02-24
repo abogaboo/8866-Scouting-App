@@ -16,8 +16,6 @@ object SupabaseClientProvider {
     private const val SUPABASE_URL: String = BuildConfig.SUPABASE_URL
     private const val SUPABASE_ANON_KEY: String = BuildConfig.SUPABASE_ANON_KEY
 
-    // Trust-all manager for emulator dev only.
-// TODO: Remove before production / sideloading to real tablets at competition.
     private val trustAllCerts = arrayOf<TrustManager>(object : X509TrustManager {
         override fun checkClientTrusted(chain: Array<X509Certificate>, authType: String) {}
         override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String) {}

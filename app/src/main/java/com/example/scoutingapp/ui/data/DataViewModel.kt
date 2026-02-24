@@ -10,7 +10,7 @@ import kotlinx.coroutines.launch
 
 // ----- Public data types -----
 
-/** The six scouting positions. Keep strings to avoid coupling to your enum names. */
+/** The six scouting positions. */
 enum class TeamPosition { RED1, RED2, RED3, BLUE1, BLUE2, BLUE3 }
 
 /** One team chip inside a match row (left pane) */

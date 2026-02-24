@@ -154,21 +154,16 @@ fun TeamBreakdownPane(
             }
             Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth()) {
-                StatCard(
-                    title = "Climb Side",
-                    value = fields.stringOrDash("climb_side"),
-                    modifier = Modifier.weight(1f)
-                )
                 Spacer(Modifier.width(12.dp))
                 StatCard(
-                    title = "Won Match",
+                    title = "Win Percent",
                     value = fields.boolStr("won_match"),
                     modifier = Modifier.weight(1f)
                 )
             }
             Spacer(Modifier.height(12.dp))
 
-            // Notes block (if you add "notes")
+            // Notes section
             StatCard(
                 title = "Notes",
                 value = fields.stringOrDash("notes"),
