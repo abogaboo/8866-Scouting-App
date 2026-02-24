@@ -237,6 +237,12 @@ class DataRepository(
             return if (vals.isEmpty()) 0.0 else vals.average()
         }
 
+        // Numeric average that excludes zero values (for action times that weren't recorded)
+        fun avgNonZero(key: String, extractor: (JsonObject) -> Double?): Double {
+            val vals = rows.mapNotNull { extractor(it) }.filter { it > 0.0 }
+            return if (vals.isEmpty()) 0.0 else vals.average()
+        }
+
         fun round1(d: Double) = (d * 10).toLong() / 10.0
 
         // Fuel per match: for each row, estimate = allianceFuelScore * fuelPercent / 100
@@ -266,9 +272,9 @@ class DataRepository(
             trench              = majority("trench"),
             groundIntake        = majority("ground_intake"),
             station             = majority("station"),
-            avgIntake           = round1(avg("avg_intake")    { it.double("avg_intake") }),
-            avgShoot            = round1(avg("avg_shoot")     { it.double("avg_shoot") }),
-            avgDefend           = round1(avg("avg_defend")    { it.double("avg_defend") }),
+            avgIntake           = round1(avgNonZero("avg_intake") { it.double("avg_intake") }),
+            avgShoot            = round1(avgNonZero("avg_shoot")  { it.double("avg_shoot") }),
+            avgDefend           = round1(avgNonZero("avg_defend") { it.double("avg_defend") }),
             avgFuelPercent      = round1(avg("fuel_percent")  { it.double("fuel_percent") }),
             avgDriverSkill      = round1(avg("driver_skill")  { it.double("driver_skill") }),
             avgAclimb           = round1(avg("aclimb_level")  { it.double("aclimb_level") }),
