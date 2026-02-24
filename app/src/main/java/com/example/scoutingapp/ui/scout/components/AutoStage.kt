@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.scoutingapp.R
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 fun AutoStage(
@@ -197,23 +198,7 @@ fun HoldTimerButton(
     onTimeUpdate: (additionalMs: Long) -> Unit
 ) {
     var isPressed by remember { mutableStateOf(false) }
-    var startTime by remember { mutableLongStateOf(0L) }
     var currentPressMs by remember { mutableLongStateOf(0L) }
-
-    LaunchedEffect(isPressed) {
-        if (isPressed) {
-            startTime = System.currentTimeMillis()
-            while (isPressed) {
-                currentPressMs = System.currentTimeMillis() - startTime
-                delay(50)
-            }
-            val elapsed = System.currentTimeMillis() - startTime
-            currentPressMs = 0L
-            onTimeUpdate(elapsed)
-        } else {
-            currentPressMs = 0L
-        }
-    }
 
     val liveDisplaySec = currentPressMs / 1000.0
 
@@ -226,9 +211,29 @@ fun HoldTimerButton(
             .pointerInput(Unit) {
                 detectTapGestures(
                     onPress = {
+                        val startTime = System.currentTimeMillis()
                         isPressed = true
+
+                        // Coroutine that updates live display while held
+                        val tickJob = kotlinx.coroutines.CoroutineScope(
+                            kotlinx.coroutines.Dispatchers.Main
+                        ).launch {
+                            while (true) {
+                                currentPressMs = System.currentTimeMillis() - startTime
+                                kotlinx.coroutines.delay(50)
+                            }
+                        }
+
                         tryAwaitRelease()
+
+                        val elapsed = System.currentTimeMillis() - startTime
+                        tickJob.cancel()
+                        currentPressMs = 0L
                         isPressed = false
+
+                        if (elapsed >= 200L) {
+                            onTimeUpdate(elapsed)
+                        }
                     }
                 )
             }
@@ -246,7 +251,6 @@ fun HoldTimerButton(
                 fontWeight = FontWeight.Bold,
                 fontSize = 18.sp
             )
-            // Live timer — visible only while held
             if (isPressed) {
                 Spacer(Modifier.height(4.dp))
                 Text(

@@ -36,20 +36,16 @@ data class ScoutUiState(
     val activeShifts: Set<Int> = emptySet(),
     val stage: ScoutStage = ScoutStage.Start,
 
-    // Time tracking (in milliseconds)
     val timeTotals: MutableMap<String, Long> = mutableMapOf(),
     val timeCounts: MutableMap<String, Int> = mutableMapOf(),
 
-    // Collected data for Supabase insert
     val data: MutableMap<String, Any?> = mutableMapOf(),
 
-    // Timer
     val isClockRunning: Boolean = false,
     val elapsedSec: Int = 0,
     val totalDurationSec: Int = 160,
     val error: String? = null,
 
-    // Submission state
     val isSubmitting: Boolean = false,
     val submitSuccess: Boolean = false,
     val submitError: String? = null
@@ -71,6 +67,8 @@ data class ScoutDataPayload(
     @SerialName("aclimb_level") val aclimbLevel: Int,
     @SerialName("eclimb_level") val eclimbLevel: Int,
     @SerialName("fuel_percent") val fuelPercent: Int,
+    @SerialName("alliance_fuel_score") val allianceFuelScore: Int,  // NEW
+    @SerialName("won_match") val wonMatch: Boolean,                  // NEW
     val notes: String,
     @SerialName("avg_intake") val avgIntake: Double,
     @SerialName("avg_shoot") val avgShoot: Double,
@@ -83,13 +81,13 @@ class ScoutViewModel(
 ) : ViewModel() {
 
     private val phasePlan = listOf(
-        PhaseWindow(ScoutStage.Auto,        0,   20),
-        PhaseWindow(ScoutStage.Transition,  20,  30),
-        PhaseWindow(ScoutStage.Shift1,      30,  55),
-        PhaseWindow(ScoutStage.Shift2,      55,  80),
-        PhaseWindow(ScoutStage.Shift3,      80,  105),
-        PhaseWindow(ScoutStage.Shift4,      105, 130),
-        PhaseWindow(ScoutStage.Endgame,     130, 160)
+        PhaseWindow(ScoutStage.Auto,       0,   20),
+        PhaseWindow(ScoutStage.Transition, 20,  30),
+        PhaseWindow(ScoutStage.Shift1,     30,  55),
+        PhaseWindow(ScoutStage.Shift2,     55,  80),
+        PhaseWindow(ScoutStage.Shift3,     80,  105),
+        PhaseWindow(ScoutStage.Shift4,     105, 130),
+        PhaseWindow(ScoutStage.Endgame,    130, 160)
     )
 
     var uiState by mutableStateOf(ScoutUiState())
@@ -108,51 +106,49 @@ class ScoutViewModel(
         val alliance = allianceFromLabel(positionLabel)
 
         uiState = ScoutUiState(
-            competition = competition,
-            matchId = matchId,
-            teamNumber = teamNumber,
+            competition   = competition,
+            matchId       = matchId,
+            teamNumber    = teamNumber,
             positionLabel = positionLabel,
             deviceAlliance = alliance,
-            scouterName = scouterName,
-            stage = ScoutStage.Start,
+            scouterName   = scouterName,
+            stage         = ScoutStage.Start,
             timeTotals = mutableMapOf(
                 "auto_intake" to 0L, "auto_shoot" to 0L, "auto_defend" to 0L,
-                "s1_intake" to 0L, "s1_shoot" to 0L, "s1_defend" to 0L,
-                "s2_intake" to 0L, "s2_shoot" to 0L, "s2_defend" to 0L,
-                "s3_intake" to 0L, "s3_shoot" to 0L, "s3_defend" to 0L,
-                "s4_intake" to 0L, "s4_shoot" to 0L, "s4_defend" to 0L,
-                "end_intake" to 0L, "end_shoot" to 0L, "end_defend" to 0L
+                "s1_intake"   to 0L, "s1_shoot"   to 0L, "s1_defend"   to 0L,
+                "s2_intake"   to 0L, "s2_shoot"   to 0L, "s2_defend"   to 0L,
+                "s3_intake"   to 0L, "s3_shoot"   to 0L, "s3_defend"   to 0L,
+                "s4_intake"   to 0L, "s4_shoot"   to 0L, "s4_defend"   to 0L,
+                "end_intake"  to 0L, "end_shoot"  to 0L, "end_defend"  to 0L
             ),
             timeCounts = mutableMapOf(
                 "auto_intake" to 0, "auto_shoot" to 0, "auto_defend" to 0,
-                "s1_intake" to 0, "s1_shoot" to 0, "s1_defend" to 0,
-                "s2_intake" to 0, "s2_shoot" to 0, "s2_defend" to 0,
-                "s3_intake" to 0, "s3_shoot" to 0, "s3_defend" to 0,
-                "s4_intake" to 0, "s4_shoot" to 0, "s4_defend" to 0,
-                "end_intake" to 0, "end_shoot" to 0, "end_defend" to 0
+                "s1_intake"   to 0, "s1_shoot"   to 0, "s1_defend"   to 0,
+                "s2_intake"   to 0, "s2_shoot"   to 0, "s2_defend"   to 0,
+                "s3_intake"   to 0, "s3_shoot"   to 0, "s3_defend"   to 0,
+                "s4_intake"   to 0, "s4_shoot"   to 0, "s4_defend"   to 0,
+                "end_intake"  to 0, "end_shoot"  to 0, "end_defend"  to 0
             ),
             data = mutableMapOf(
-                "id" to matchId,
-                "team_number" to teamNumber,
-                "preload" to false,
-                "on_field" to true,
-                "won_auto" to null,
-
-                // Summary fields
-                "bump" to false,
-                "trench" to false,
-                "ground_intake" to false,
-                "station" to false,
-                "driver_skill" to 3,
-                "aclimb_level" to 0,
-                "eclimb_level" to 0,
-                "fuel_percent" to 0,
-                "notes" to "",
-
-                // Averages (calculated at end)
-                "avg_intake" to 0.0,
-                "avg_shoot" to 0.0,
-                "avg_defend" to 0.0
+                "id"                  to matchId,
+                "team_number"         to teamNumber,
+                "preload"             to false,
+                "on_field"            to true,
+                "won_auto"            to null,
+                "bump"                to false,
+                "trench"              to false,
+                "ground_intake"       to false,
+                "station"             to false,
+                "driver_skill"        to 3,
+                "aclimb_level"        to 0,
+                "eclimb_level"        to 0,
+                "fuel_percent"        to 0,
+                "alliance_fuel_score" to "",   // NEW
+                "won_match"           to null, // NEW — null until scouter picks
+                "notes"               to "",
+                "avg_intake"          to 0.0,
+                "avg_shoot"           to 0.0,
+                "avg_defend"          to 0.0
             ),
             totalDurationSec = 160
         )
@@ -166,7 +162,6 @@ class ScoutViewModel(
 
     fun addTime(action: String, additionalMs: Long) {
         if (additionalMs < 200L) return
-
         val newTotals = uiState.timeTotals.toMutableMap()
         val newCounts = uiState.timeCounts.toMutableMap()
         newTotals[action] = (newTotals[action] ?: 0L) + additionalMs
@@ -181,7 +176,6 @@ class ScoutViewModel(
     fun onPlayFromStart(preload: Boolean, onField: Boolean) {
         updateField("preload", preload)
         updateField("on_field", onField)
-
         setStage(ScoutStage.Auto)
         startMatchClock()
     }
@@ -193,9 +187,9 @@ class ScoutViewModel(
         val correctStage = stageForSecond(uiState.elapsedSec)
 
         uiState = uiState.copy(
-            autoWinner = winner,
+            autoWinner   = winner,
             activeShifts = activeShiftsFor(uiState.deviceAlliance, winner),
-            stage = correctStage
+            stage        = correctStage
         )
     }
 
@@ -210,7 +204,6 @@ class ScoutViewModel(
         val intakeActions = listOf("auto_intake", "s1_intake", "s2_intake", "s3_intake", "s4_intake", "end_intake")
         val shootActions  = listOf("auto_shoot",  "s1_shoot",  "s2_shoot",  "s3_shoot",  "s4_shoot",  "end_shoot")
         val defendActions = listOf("auto_defend", "s1_defend", "s2_defend", "s3_defend", "s4_defend", "end_defend")
-
         updateField("avg_intake", calculateAvgTime(intakeActions))
         updateField("avg_shoot",  calculateAvgTime(shootActions))
         updateField("avg_defend", calculateAvgTime(defendActions))
@@ -219,12 +212,10 @@ class ScoutViewModel(
     private fun calculateAvgTime(actions: List<String>): Double {
         var totalMs    = 0L
         var totalCount = 0
-
         actions.forEach { action ->
             totalMs    += uiState.timeTotals[action] ?: 0L
             totalCount += uiState.timeCounts[action] ?: 0
         }
-
         return if (totalCount > 0) (totalMs.toDouble() / totalCount) / 1000.0 else 0.0
     }
 
@@ -247,8 +238,8 @@ class ScoutViewModel(
 
         timerJob = viewModelScope.launch(Dispatchers.Default) {
             while (isActive && uiState.isClockRunning) {
-                val elapsed = ((SystemClock.elapsedRealtime() - startMillis) / 1000L).toInt()
-                val bounded = min(elapsed, uiState.totalDurationSec)
+                val elapsed   = ((SystemClock.elapsedRealtime() - startMillis) / 1000L).toInt()
+                val bounded   = min(elapsed, uiState.totalDurationSec)
                 val nextStage = stageForSecond(bounded)
 
                 withContext(Dispatchers.Main) {
@@ -291,6 +282,19 @@ class ScoutViewModel(
         if (alliance == winner) setOf(2, 4) else setOf(1, 3)
 
     fun submitData(onSuccess: () -> Unit) {
+        // ── Validation ────────────────────────────────────────────────────
+        val fuelScoreBlank = (uiState.data["alliance_fuel_score"] as? String).isNullOrBlank()
+        val wonMatchUnset  = uiState.data["won_match"] as? Boolean == null
+
+        if (fuelScoreBlank || wonMatchUnset) {
+            val missing = listOfNotNull(
+                "Alliance Fuel Score".takeIf { fuelScoreBlank },
+                "Won Match".takeIf { wonMatchUnset }
+            ).joinToString(" and ")
+            uiState = uiState.copy(submitError = "Please fill in $missing before submitting.")
+            return
+        }
+
         viewModelScope.launch {
             try {
                 uiState = uiState.copy(isSubmitting = true, submitError = null)
@@ -299,23 +303,25 @@ class ScoutViewModel(
 
                 val d = uiState.data
                 val payload = ScoutDataPayload(
-                    id           = d["id"] as Int,
-                    preload      = d["preload"] as? Boolean ?: false,
-                    onField      = d["on_field"] as? Boolean ?: true,
-                    wonAuto      = d["won_auto"] as? Boolean ?: false,
-                    bump         = d["bump"] as? Boolean ?: false,
-                    trench       = d["trench"] as? Boolean ?: false,
-                    groundIntake = d["ground_intake"] as? Boolean ?: false,
-                    station      = d["station"] as? Boolean ?: false,
-                    driverSkill  = d["driver_skill"] as? Int ?: 3,
-                    aclimbLevel  = d["aclimb_level"] as? Int ?: 0,
-                    eclimbLevel  = d["eclimb_level"] as? Int ?: 0,
-                    fuelPercent  = d["fuel_percent"] as? Int ?: 0,
-                    notes        = d["notes"] as? String ?: "",
-                    avgIntake    = (d["avg_intake"] as? Double) ?: 0.0,
-                    avgShoot     = (d["avg_shoot"] as? Double) ?: 0.0,
-                    avgDefend    = (d["avg_defend"] as? Double) ?: 0.0,
-                    scouterName  = uiState.scouterName
+                    id                = d["id"] as Int,
+                    preload           = d["preload"] as? Boolean ?: false,
+                    onField           = d["on_field"] as? Boolean ?: true,
+                    wonAuto           = d["won_auto"] as? Boolean ?: false,
+                    bump              = d["bump"] as? Boolean ?: false,
+                    trench            = d["trench"] as? Boolean ?: false,
+                    groundIntake      = d["ground_intake"] as? Boolean ?: false,
+                    station           = d["station"] as? Boolean ?: false,
+                    driverSkill       = d["driver_skill"] as? Int ?: 3,
+                    aclimbLevel       = d["aclimb_level"] as? Int ?: 0,
+                    eclimbLevel       = d["eclimb_level"] as? Int ?: 0,
+                    fuelPercent       = d["fuel_percent"] as? Int ?: 0,
+                    allianceFuelScore = (d["alliance_fuel_score"] as? String)?.toIntOrNull() ?: 0,
+                    wonMatch          = d["won_match"] as Boolean, // safe: validated above
+                    notes             = d["notes"] as? String ?: "",
+                    avgIntake         = d["avg_intake"] as? Double ?: 0.0,
+                    avgShoot          = d["avg_shoot"] as? Double ?: 0.0,
+                    avgDefend         = d["avg_defend"] as? Double ?: 0.0,
+                    scouterName       = uiState.scouterName
                 )
 
                 val scoutPosition = parsePositionLabel(uiState.positionLabel)
