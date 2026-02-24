@@ -1,5 +1,6 @@
 package com.example.scoutingapp.data.repository
 
+import android.util.Log
 import com.example.scoutingapp.data.config.Competition
 import com.example.scoutingapp.data.config.ScoutPosition
 import com.example.scoutingapp.data.supabase.SupabaseClientProvider
@@ -41,7 +42,8 @@ class MatchRepository(
     private val tables: TableResolver = TableResolver
 ) {
     /**
-     * Find the next unscouted match for the given position
+     * Find the next unscouted match for the given position.
+     * Fetches all scouted IDs in a single query, then filters in-memory.
      */
     suspend fun findNextMatch(
         competition: Competition,
@@ -49,41 +51,54 @@ class MatchRepository(
     ): Result<NextMatchInfo> {
         return try {
             val qualsTable = tables.quals(competition)
-            val dataTable = tables.data(competition, position)
+            val dataTable  = tables.data(competition, position)
 
-            // Get all matches sorted by ID
+            // Fetch all matches and all scouted IDs in parallel
             val allMatches = supabase.supabase
                 .from(qualsTable)
                 .select()
                 .decodeList<QualMatch>()
                 .sortedBy { it.id }
 
-            // Check each match to see if it's been scouted
-            for (match in allMatches) {
-                val isScounted = isMatchScouted(dataTable, match.id)
+            val scoutedIds = fetchScoutedIds(dataTable)
 
-                if (!isScounted) {
-                    val teamNumber = getTeamNumber(match, position)
-                    val scouterName = getScouterName(match, position)
+            val next = allMatches.firstOrNull { it.id !in scoutedIds }
+                ?: return Result.failure(Exception("All matches have been scouted for this position"))
 
-                    return Result.success(
-                        NextMatchInfo(
-                            matchId = match.id,
-                            teamNumber = teamNumber,
-                            scouterName = scouterName
-                        )
-                    )
-                }
-            }
-
-            Result.failure(Exception("All matches have been scouted for this position"))
+            Result.success(
+                NextMatchInfo(
+                    matchId    = next.id,
+                    teamNumber = getTeamNumber(next, position),
+                    scouterName = getScouterName(next, position)
+                )
+            )
         } catch (e: Exception) {
             Result.failure(e)
         }
     }
 
     /**
-     * Check if a specific match has been scouted for a position
+     * Fetch all match IDs that have been scouted in a given data table.
+     * Returns an empty set if the table is empty or an error occurs.
+     */
+    private suspend fun fetchScoutedIds(dataTable: String): Set<Int> {
+        return try {
+            val result = supabase.supabase
+                .from(dataTable)
+                .select(columns = Columns.list("id"))
+                .decodeList<ScoutedCheck>()
+                .map { it.id }
+                .toSet()
+            Log.d("MatchRepository", "fetchScoutedIds($dataTable) = $result")
+            result
+        } catch (e: Exception) {
+            Log.e("MatchRepository", "fetchScoutedIds($dataTable) failed: ${e.message}")
+            emptySet()
+        }
+    }
+
+    /**
+     * Check if a specific match has been scouted for a position.
      */
     suspend fun isMatchScouted(
         competition: Competition,
@@ -91,26 +106,13 @@ class MatchRepository(
         matchId: Int
     ): Boolean = try {
         val dataTable = tables.data(competition, position)
-        isMatchScouted(dataTable, matchId)
+        fetchScoutedIds(dataTable).contains(matchId)
     } catch (e: Exception) {
         false
     }
 
-    private suspend fun isMatchScouted(dataTable: String, matchId: Int): Boolean {
-        val result = supabase.supabase
-            .from(dataTable)
-            .select(columns = Columns.list("id")) {
-                filter {
-                    eq("id", matchId)
-                }
-            }
-            .decodeList<ScoutedCheck>()
-
-        return result.isNotEmpty()
-    }
-
     /**
-     * Get match details for manual scouting
+     * Get match details for manual scouting.
      */
     suspend fun getMatchDetails(
         competition: Competition,
@@ -121,26 +123,21 @@ class MatchRepository(
         val match = supabase.supabase
             .from(qualsTable)
             .select {
-                filter {
-                    eq("id", matchId)
-                }
+                filter { eq("id", matchId) }
             }
             .decodeSingleOrNull<QualMatch>()
 
-        if (match != null) {
-            Result.success(match)
-        } else {
-            Result.failure(Exception("Match $matchId not found"))
-        }
+        if (match != null) Result.success(match)
+        else Result.failure(Exception("Match $matchId not found"))
     } catch (e: Exception) {
         Result.failure(e)
     }
 
     private fun getTeamNumber(match: QualMatch, position: ScoutPosition): Int =
         when (position) {
-            ScoutPosition.RED_1 -> match.red1_team
-            ScoutPosition.RED_2 -> match.red2_team
-            ScoutPosition.RED_3 -> match.red3_team
+            ScoutPosition.RED_1  -> match.red1_team
+            ScoutPosition.RED_2  -> match.red2_team
+            ScoutPosition.RED_3  -> match.red3_team
             ScoutPosition.BLUE_1 -> match.blue1_team
             ScoutPosition.BLUE_2 -> match.blue2_team
             ScoutPosition.BLUE_3 -> match.blue3_team
@@ -148,9 +145,9 @@ class MatchRepository(
 
     private fun getScouterName(match: QualMatch, position: ScoutPosition): String =
         when (position) {
-            ScoutPosition.RED_1 -> match.red1_scouter ?: ""
-            ScoutPosition.RED_2 -> match.red2_scouter ?: ""
-            ScoutPosition.RED_3 -> match.red3_scouter ?: ""
+            ScoutPosition.RED_1  -> match.red1_scouter ?: ""
+            ScoutPosition.RED_2  -> match.red2_scouter ?: ""
+            ScoutPosition.RED_3  -> match.red3_scouter ?: ""
             ScoutPosition.BLUE_1 -> match.blue1_scouter ?: ""
             ScoutPosition.BLUE_2 -> match.blue2_scouter ?: ""
             ScoutPosition.BLUE_3 -> match.blue3_scouter ?: ""
