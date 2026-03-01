@@ -190,6 +190,7 @@ class ScoutViewModel(
         val won = (winner == uiState.deviceAlliance)
         updateField("won_auto", won)
 
+        // Resume at whichever phase the live clock is actually in now
         val correctStage = stageForSecond(uiState.elapsedSec)
 
         uiState = uiState.copy(
@@ -244,10 +245,16 @@ class ScoutViewModel(
                     uiState.totalDurationSec
                 )
                 withContext(Dispatchers.Main) {
-                    uiState = uiState.copy(
-                        elapsedSec = elapsed,
-                        stage = stageForSecond(elapsed)
-                    )
+                    uiState = uiState.copy(elapsedSec = elapsed)
+
+                    // Only advance past auto if the winner has been picked.
+                    // If auto period has ended but autoWinner is still null, pin to
+                    // AutoWinnerScreen and let the clock keep running underneath.
+                    val newStage = when {
+                        elapsed >= 20 && uiState.autoWinner == null -> ScoutStage.AutoWinnerScreen
+                        else -> stageForSecond(elapsed)
+                    }
+                    uiState = uiState.copy(stage = newStage)
                 }
                 if (elapsed >= uiState.totalDurationSec) break
             }
