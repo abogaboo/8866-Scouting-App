@@ -204,6 +204,7 @@ fun ScoutScreen(
                 wonMatch                  = state.data["won_match"] as? Boolean,
                 notes                     = (state.data["notes"] as? String) ?: "",
                 isSubmitting              = state.isSubmitting,
+                canSubmit                 = state.canSubmit,
                 onBumpChange              = { vm.updateField("bump", it) },
                 onTrenchChange            = { vm.updateField("trench", it) },
                 onGroundIntakeChange      = { vm.updateField("ground_intake", it) },
