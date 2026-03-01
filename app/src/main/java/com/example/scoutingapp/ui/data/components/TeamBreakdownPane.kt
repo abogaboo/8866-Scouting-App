@@ -113,6 +113,9 @@ fun TeamBreakdownPane(
 
 @Composable
 private fun AggregateContent(agg: TeamAggregate) {
+    // balls/sec = avgFuelPerMatch / avgShoot; guard against zero shoot time
+    val ballsPerSec = if (agg.avgShoot > 0.0) agg.avgFuelPerMatch / agg.avgShoot else 0.0
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -129,11 +132,15 @@ private fun AggregateContent(agg: TeamAggregate) {
         }
 
         // ── Section: Activity Averages ────────────────────────────────────────
-        SectionHeader("Activity Averages (sec/action)")
+        // Four cards: the three time averages are given weight(1f) each; the
+        // derived balls/sec card gets weight(1.4f) to accommodate its label
+        // while still keeping everything on one row.
+        SectionHeader("Activity Averages")
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StatCard("Avg Intake",  agg.avgIntake.fmt(),  modifier = Modifier.weight(1f))
-            StatCard("Avg Shoot",   agg.avgShoot.fmt(),   modifier = Modifier.weight(1f))
-            StatCard("Avg Defend",  agg.avgDefend.fmt(),  modifier = Modifier.weight(1f))
+            StatCard("Avg Intake (s)",  agg.avgIntake.fmt(), modifier = Modifier.weight(1f))
+            StatCard("Avg Shoot (s)",   agg.avgShoot.fmt(),  modifier = Modifier.weight(1f))
+            StatCard("Avg Defend (s)",  agg.avgDefend.fmt(), modifier = Modifier.weight(1f))
+            StatCard("Balls / Sec",     ballsPerSec.fmt2(),  modifier = Modifier.weight(1.4f))
         }
 
         // ── Section: Robot Capabilities ───────────────────────────────────────
@@ -156,8 +163,8 @@ private fun AggregateContent(agg: TeamAggregate) {
         // ── Section: Fuel ─────────────────────────────────────────────────────
         SectionHeader("Fuel")
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StatCard("Avg Fuel %",        "${agg.avgFuelPercent.fmt()}%", modifier = Modifier.weight(1f))
-            StatCard("Est. Fuel/Match",   agg.avgFuelPerMatch.fmt(),      modifier = Modifier.weight(1f))
+            StatCard("Avg Fuel %",      "${agg.avgFuelPercent.fmt()}%", modifier = Modifier.weight(1f))
+            StatCard("Est. Fuel/Match", agg.avgFuelPerMatch.fmt(),      modifier = Modifier.weight(1f))
         }
 
         // ── Section: Notes ────────────────────────────────────────────────────
@@ -253,8 +260,11 @@ private fun NoteCard(index: Int, text: String) {
 
 // ── Formatting helpers ────────────────────────────────────────────────────────
 
-/** Format double to 1 decimal place, stripping trailing ".0" for whole numbers */
+/** 1 decimal place, drops trailing ".0" */
 private fun Double.fmt(): String {
     val s = "%.1f".format(this)
     return if (s.endsWith(".0")) s.dropLast(2) else s
 }
+
+/** 2 decimal places for higher-precision derived metrics like balls/sec */
+private fun Double.fmt2(): String = "%.2f".format(this)
