@@ -18,11 +18,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.scoutingapp.R
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -138,7 +139,7 @@ fun AutoStage(
 
         Spacer(Modifier.height(24.dp))
 
-        // Field view — weight(1f) fills remaining space; buttons no longer steal from it
+        // Field view
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -200,6 +201,20 @@ fun HoldTimerButton(
     var isPressed by remember { mutableStateOf(false) }
     var currentPressMs by remember { mutableLongStateOf(0L) }
 
+    // Accumulated ms for the current merged press sequence.
+    // Grows across multiple rapid taps; committed as a single entry once the
+    // gap between taps exceeds 200 ms.
+    var pendingMs by remember { mutableLongStateOf(0L) }
+
+    // Timestamp of the most recent release — used to measure the gap before
+    // the next press so we know whether to merge or commit.
+    var lastReleaseTime by remember { mutableLongStateOf(0L) }
+
+    // Debounce job: started on every release, cancelled if the button is
+    // re-pressed within 200 ms. If it runs to completion it commits pendingMs.
+    var commitJob by remember { mutableStateOf<Job?>(null) }
+
+    val scope = rememberCoroutineScope()
     val liveDisplaySec = currentPressMs / 1000.0
 
     Surface(
@@ -211,29 +226,52 @@ fun HoldTimerButton(
             .pointerInput(Unit) {
                 detectTapGestures(
                     onPress = {
-                        val startTime = System.currentTimeMillis()
+                        val pressStart = System.currentTimeMillis()
+                        val gapMs = pressStart - lastReleaseTime
+
+                        // If we're within the 200 ms merge window, cancel the
+                        // pending commit — this press continues the same sequence.
+                        // Otherwise start fresh (pendingMs should already be 0
+                        // because the previous commit job ran to completion, but
+                        // reset defensively just in case).
+                        if (gapMs < 200L) {
+                            commitJob?.cancel()
+                        } else {
+                            pendingMs = 0L
+                        }
+
                         isPressed = true
 
-                        // Coroutine that updates live display while held
-                        val tickJob = kotlinx.coroutines.CoroutineScope(
-                            kotlinx.coroutines.Dispatchers.Main
-                        ).launch {
+                        // Live display ticker
+                        val tickJob = scope.launch {
                             while (true) {
-                                currentPressMs = System.currentTimeMillis() - startTime
-                                kotlinx.coroutines.delay(50)
+                                currentPressMs = System.currentTimeMillis() - pressStart
+                                delay(50)
                             }
                         }
 
                         tryAwaitRelease()
 
-                        val elapsed = System.currentTimeMillis() - startTime
+                        val heldMs = System.currentTimeMillis() - pressStart
                         tickJob.cancel()
                         currentPressMs = 0L
                         isPressed = false
+                        lastReleaseTime = System.currentTimeMillis()
 
-                        if (elapsed >= 200L) {
-                            onTimeUpdate(elapsed)
+                        // Only count presses that were held for at least 200 ms.
+                        if (heldMs >= 200L) {
+                            pendingMs += heldMs
+
+                            // Wait 200 ms; if no new press arrives, commit as one entry.
+                            commitJob = scope.launch {
+                                delay(200L)
+                                val toCommit = pendingMs
+                                pendingMs = 0L
+                                onTimeUpdate(toCommit)
+                            }
                         }
+                        // If heldMs < 200 ms this tap is ignored entirely — pendingMs
+                        // unchanged, no new commit job started.
                     }
                 )
             }
