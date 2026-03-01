@@ -55,6 +55,17 @@ data class ScoutUiState(
     val submitError: String? = null
 ) {
     val remainingSec: Int get() = max(0, totalDurationSec - elapsedSec)
+
+    /**
+     * True only when both required end-of-match fields have been filled in:
+     *   - won_match: must be a non-null Boolean (user tapped YES or NO)
+     *   - alliance_fuel_score: must be a non-empty string (user entered at least one digit)
+     */
+    val canSubmit: Boolean get() {
+        val wonMatchFilled = data["won_match"] as? Boolean != null
+        val fuelScoreFilled = (data["alliance_fuel_score"] as? String).orEmpty().isNotBlank()
+        return wonMatchFilled && fuelScoreFilled
+    }
 }
 
 @Serializable
@@ -147,8 +158,8 @@ class ScoutViewModel(
                 "aclimb_level"        to 0,
                 "eclimb_level"        to 0,
                 "fuel_percent"        to 0,
-                "alliance_fuel_score" to "",
-                "won_match"           to null,
+                "alliance_fuel_score" to "",   // blank = not yet entered
+                "won_match"           to null, // null = not yet picked
                 "notes"               to "",
                 "avg_intake"          to 0.0,
                 "avg_shoot"           to 0.0,
@@ -190,7 +201,6 @@ class ScoutViewModel(
         val won = (winner == uiState.deviceAlliance)
         updateField("won_auto", won)
 
-        // Resume at whichever phase the live clock is actually in now
         val correctStage = stageForSecond(uiState.elapsedSec)
 
         uiState = uiState.copy(
@@ -247,9 +257,6 @@ class ScoutViewModel(
                 withContext(Dispatchers.Main) {
                     uiState = uiState.copy(elapsedSec = elapsed)
 
-                    // Only advance past auto if the winner has been picked.
-                    // If auto period has ended but autoWinner is still null, pin to
-                    // AutoWinnerScreen and let the clock keep running underneath.
                     val newStage = when {
                         elapsed >= 20 && uiState.autoWinner == null -> ScoutStage.AutoWinnerScreen
                         else -> stageForSecond(elapsed)
@@ -270,6 +277,14 @@ class ScoutViewModel(
         if (alliance == winner) setOf(2, 4) else setOf(1, 3)
 
     fun submitData(onSuccess: () -> Unit) {
+        // Safety net: should not be reachable via UI, but guard anyway
+        if (!uiState.canSubmit) {
+            uiState = uiState.copy(
+                submitError = "Please fill in Won Match and Alliance Fuel Score before submitting."
+            )
+            return
+        }
+
         viewModelScope.launch {
             try {
                 uiState = uiState.copy(isSubmitting = true, submitError = null)
@@ -291,7 +306,7 @@ class ScoutViewModel(
                     eclimbLevel        = d["eclimb_level"] as? Int ?: 0,
                     fuelPercent        = d["fuel_percent"] as? Int ?: 0,
                     allianceFuelScore  = (d["alliance_fuel_score"] as? String)?.toIntOrNull() ?: 0,
-                    wonMatch           = d["won_match"] as? Boolean ?: false,
+                    wonMatch           = d["won_match"] as Boolean, // safe: canSubmit guarantees non-null
                     notes              = d["notes"] as? String ?: "",
                     avgIntake          = (d["avg_intake"] as? Double) ?: 0.0,
                     avgShoot           = (d["avg_shoot"] as? Double) ?: 0.0,

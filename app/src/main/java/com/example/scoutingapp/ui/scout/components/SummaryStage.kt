@@ -49,6 +49,7 @@ fun SummaryStage(
     wonMatch: Boolean?,         // boolean or null
     notes: String,
     isSubmitting: Boolean = false,
+    canSubmit: Boolean = false,
     // Callbacks
     onBumpChange: (Boolean) -> Unit,
     onTrenchChange: (Boolean) -> Unit,
@@ -58,8 +59,8 @@ fun SummaryStage(
     onAclimbLevelChange: (Int) -> Unit,
     onEclimbLevelChange: (Int) -> Unit,
     onFuelPercentChange: (Int) -> Unit,
-    onAllianceFuelScoreChange: (String) -> Unit,  // NEW
-    onWonMatchChange: (Boolean) -> Unit,           // NEW
+    onAllianceFuelScoreChange: (String) -> Unit,
+    onWonMatchChange: (Boolean) -> Unit,
     onNotesChange: (String) -> Unit,
     onSubmit: () -> Unit
 ) {
@@ -71,7 +72,7 @@ fun SummaryStage(
         modifier = Modifier
             .fillMaxSize()
             .background(BG)
-            .verticalScroll(rememberScrollState())  // whole-screen scroll
+            .verticalScroll(rememberScrollState())
     ) {
         // ── Alliance banner ───────────────────────────────────────────────
         Box(
@@ -125,8 +126,6 @@ fun SummaryStage(
         }
 
         // ── Three-column body ─────────────────────────────────────────────
-        // Use IntrinsicSize.Min so columns size to their content, not to the
-        // (now-unbounded) scroll height.
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -300,16 +299,15 @@ fun SummaryStage(
                     }
                 }
 
-                // ── NEW: Total Alliance Fuel Score ────────────────────────
                 SectionCard(
                     title = "Total Alliance Fuel Score",
                     icon = null,
                     modifier = Modifier.fillMaxWidth()
                 ) {
+                    val fuelMissing = allianceFuelScore.isBlank() && !canSubmit
                     OutlinedTextField(
                         value = allianceFuelScore,
                         onValueChange = { new ->
-                            // allow only digits
                             if (new.all { it.isDigit() }) onAllianceFuelScoreChange(new)
                         },
                         modifier = Modifier.fillMaxWidth(),
@@ -318,15 +316,26 @@ fun SummaryStage(
                         },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
+                        isError = fuelMissing,
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedTextColor = TEXT,
                             unfocusedTextColor = TEXT,
                             focusedContainerColor = Color(0xFF333333),
                             unfocusedContainerColor = Color(0xFF333333),
                             focusedBorderColor = allianceLight,
-                            unfocusedBorderColor = Color(0xFF666666)
+                            unfocusedBorderColor = Color(0xFF666666),
+                            errorBorderColor = Color(0xFFFF5252),
+                            errorTextColor = TEXT
                         )
                     )
+                    if (fuelMissing) {
+                        Text(
+                            text = "Required before submitting",
+                            color = Color(0xFFFF5252),
+                            fontSize = 11.sp,
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
+                    }
                 }
             }
 
@@ -359,85 +368,95 @@ fun SummaryStage(
                     )
                 }
 
-                // ── NEW: Won Match? ───────────────────────────────────────
                 SectionCard(
                     title = "Won Match?",
                     icon = null,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        // YES button
-                        val yesSelected = wonMatch == true
-                        Surface(
-                            color = if (yesSelected) GREEN else UNSELECTED,
-                            shape = RoundedCornerShape(8.dp),
-                            onClick = { onWonMatchChange(true) },
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(56.dp)
-                                .then(
-                                    if (yesSelected) Modifier.border(
-                                        1.dp,
-                                        GREEN.copy(alpha = 0.6f),
-                                        RoundedCornerShape(8.dp)
-                                    ) else Modifier
-                                )
+                    Column {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text(
-                                    text = "YES",
-                                    color = if (yesSelected) Color.Black else TEXT_DIM,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 18.sp,
-                                    letterSpacing = 1.sp
-                                )
+                            // YES button
+                            val yesSelected = wonMatch == true
+                            Surface(
+                                color = if (yesSelected) GREEN else UNSELECTED,
+                                shape = RoundedCornerShape(8.dp),
+                                onClick = { onWonMatchChange(true) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(56.dp)
+                                    .then(
+                                        if (yesSelected) Modifier.border(
+                                            1.dp,
+                                            GREEN.copy(alpha = 0.6f),
+                                            RoundedCornerShape(8.dp)
+                                        ) else Modifier
+                                    )
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = "YES",
+                                        color = if (yesSelected) Color.Black else TEXT_DIM,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 18.sp,
+                                        letterSpacing = 1.sp
+                                    )
+                                }
+                            }
+
+                            // NO button
+                            val noSelected = wonMatch == false
+                            Surface(
+                                color = if (noSelected) Color(0xFFDC143C) else UNSELECTED,
+                                shape = RoundedCornerShape(8.dp),
+                                onClick = { onWonMatchChange(false) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(56.dp)
+                                    .then(
+                                        if (noSelected) Modifier.border(
+                                            1.dp,
+                                            Color(0xFFDC143C).copy(alpha = 0.6f),
+                                            RoundedCornerShape(8.dp)
+                                        ) else Modifier
+                                    )
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = "NO",
+                                        color = if (noSelected) Color.White else TEXT_DIM,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 18.sp,
+                                        letterSpacing = 1.sp
+                                    )
+                                }
                             }
                         }
-
-                        // NO button
-                        val noSelected = wonMatch == false
-                        Surface(
-                            color = if (noSelected) Color(0xFFDC143C) else UNSELECTED,
-                            shape = RoundedCornerShape(8.dp),
-                            onClick = { onWonMatchChange(false) },
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(56.dp)
-                                .then(
-                                    if (noSelected) Modifier.border(
-                                        1.dp,
-                                        Color(0xFFDC143C).copy(alpha = 0.6f),
-                                        RoundedCornerShape(8.dp)
-                                    ) else Modifier
-                                )
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text(
-                                    text = "NO",
-                                    color = if (noSelected) Color.White else TEXT_DIM,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 18.sp,
-                                    letterSpacing = 1.sp
-                                )
-                            }
+                        // Hint shown only when won_match is still null and submit is blocked
+                        if (wonMatch == null && !canSubmit) {
+                            Text(
+                                text = "Required before submitting",
+                                color = Color(0xFFFF5252),
+                                fontSize = 11.sp,
+                                modifier = Modifier.padding(top = 4.dp)
+                            )
                         }
                     }
                 }
 
                 Spacer(Modifier.height(4.dp))
 
-                // Submit
+                // Submit button — disabled until both required fields are filled
                 Button(
                     onClick = onSubmit,
-                    enabled = !isSubmitting,
+                    enabled = !isSubmitting && canSubmit,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = ACCENT,
                         contentColor = Color.Black,
-                        disabledContainerColor = ACCENT.copy(alpha = 0.5f),
-                        disabledContentColor = Color.Black.copy(alpha = 0.5f)
+                        disabledContainerColor = ACCENT.copy(alpha = 0.35f),
+                        disabledContentColor = Color.Black.copy(alpha = 0.4f)
                     ),
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
@@ -469,6 +488,21 @@ fun SummaryStage(
                             letterSpacing = 0.5.sp
                         )
                     }
+                }
+
+                // Explanation of why the button is locked
+                if (!canSubmit && !isSubmitting) {
+                    val missing = buildList {
+                        if (wonMatch == null) add("Won Match")
+                        if (allianceFuelScore.isBlank()) add("Alliance Fuel Score")
+                    }
+                    Text(
+                        text = "Fill in: ${missing.joinToString(" & ")}",
+                        color = Color(0xFFFF5252),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.align(Alignment.CenterHorizontally)
+                    )
                 }
             }
         }
