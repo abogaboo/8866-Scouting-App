@@ -264,7 +264,7 @@ class DataRepository(
         return TeamAggregate(
             teamNumber          = teamNumber,
             matchesScoutedCount = n,
-            preloadPct          = round1(pct("preload")),
+            preloadPct          = run { val r = rows.filter { it.bool("on_field") == true }; if (r.isEmpty()) 0.0 else round1(r.count { it.bool("preload") == true }.toDouble() / r.size * 100.0) },
             onFieldPct          = round1(pct("on_field")),
             wonAutoPct          = round1(pct("won_auto")),
             wonMatchPct         = round1(pct("won_match")),
