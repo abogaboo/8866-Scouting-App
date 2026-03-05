@@ -8,6 +8,8 @@ import com.example.scoutingapp.data.config.DeviceConfig
 import com.example.scoutingapp.data.config.DeviceConfigStore
 import com.example.scoutingapp.data.config.ScoutPosition
 import com.example.scoutingapp.data.repository.MatchRepository
+import com.example.scoutingapp.data.repository.NextMatchInfo
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -15,6 +17,18 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+
+// ── NEW: dialog state sealed class ───────────────────────────────────────────
+
+sealed class NextMatchDialogState {
+    object Hidden                                : NextMatchDialogState()
+    object Loading                               : NextMatchDialogState()
+    data class Shifting(val info: NextMatchInfo) : NextMatchDialogState()
+    data class Ready(val info: NextMatchInfo)    : NextMatchDialogState()
+    data class Error(val message: String)        : NextMatchDialogState()
+}
+
+// ── ViewModel (original fields/functions preserved) ───────────────────────────
 
 class HomeViewModel(
     private val configStore: DeviceConfigStore,
@@ -33,6 +47,14 @@ class HomeViewModel(
 
     private val _nextMatchLoading = MutableStateFlow(false)
     val nextMatchLoading = _nextMatchLoading.asStateFlow()
+
+    // ── NEW ───────────────────────────────────────────────────────────────────
+    private val _dialogState = MutableStateFlow<NextMatchDialogState>(NextMatchDialogState.Hidden)
+    val dialogState: StateFlow<NextMatchDialogState> = _dialogState.asStateFlow()
+
+    private var shiftJob: Job? = null
+    private var pendingNavigate: ((matchId: Int, teamNumber: Int, scouterName: String) -> Unit)? = null
+    // ─────────────────────────────────────────────────────────────────────────
 
     val deviceConfig: StateFlow<DeviceConfig> =
         configStore.configFlow.stateIn(
@@ -75,9 +97,7 @@ class HomeViewModel(
     }
 
     /**
-     * Finds the next unscouted match for this tablet's assigned position,
-     * then calls [onNavigate] with matchId, teamNumber, and the scouterName
-     * fetched from the quals table.
+     * Original function — kept intact.
      */
     fun scoutNextMatch(onNavigate: (matchId: Int, teamNumber: Int, scouterName: String) -> Unit) {
         viewModelScope.launch {
@@ -102,5 +122,77 @@ class HomeViewModel(
                 }
             )
         }
+    }
+
+    // ── NEW: dialog functions ─────────────────────────────────────────────────
+
+    /**
+     * Opens the confirmation dialog seeded with the lowest unscouted match.
+     * [onNavigate] is the same lambda from NavGraph — called on confirm.
+     */
+    fun openScoutNextDialog(
+        onNavigate: (matchId: Int, teamNumber: Int, scouterName: String) -> Unit
+    ) {
+        pendingNavigate = onNavigate
+
+        viewModelScope.launch {
+            _dialogState.value = NextMatchDialogState.Loading
+
+            val config = configStore.configFlow.first()
+            val result = matchRepository.findNextMatch(
+                competition = config.competition,
+                position    = config.scoutPosition
+            )
+
+            _dialogState.value = result.fold(
+                onSuccess = { NextMatchDialogState.Ready(it) },
+                onFailure = { NextMatchDialogState.Error(it.message ?: "Failed to find next match") }
+            )
+        }
+    }
+
+    /**
+     * Shift the pending match forward (+1) or backward (-1), skipping
+     * already-scouted matches. Cancels any in-flight shift first.
+     */
+    fun shiftPendingMatch(direction: Int) {
+        val currentInfo = when (val s = _dialogState.value) {
+            is NextMatchDialogState.Ready    -> s.info
+            is NextMatchDialogState.Shifting -> s.info
+            else -> return
+        }
+
+        shiftJob?.cancel()
+        shiftJob = viewModelScope.launch {
+            _dialogState.value = NextMatchDialogState.Shifting(currentInfo)
+
+            val config = configStore.configFlow.first()
+            val result = matchRepository.findNextUnscoutedFrom(
+                competition    = config.competition,
+                position       = config.scoutPosition,
+                currentMatchId = currentInfo.matchId,
+                direction      = direction
+            )
+
+            _dialogState.value = result.fold(
+                onSuccess = { NextMatchDialogState.Ready(it) },
+                onFailure = { NextMatchDialogState.Ready(currentInfo) } // stay at boundary
+            )
+        }
+    }
+
+    /** Confirm the displayed match and navigate. */
+    fun confirmPendingMatch() {
+        val info = (dialogState.value as? NextMatchDialogState.Ready)?.info ?: return
+        _dialogState.value = NextMatchDialogState.Hidden
+        pendingNavigate?.invoke(info.matchId, info.teamNumber, info.scouterName)
+        pendingNavigate = null
+    }
+
+    /** Dismiss without navigating. */
+    fun dismissScoutNextDialog() {
+        shiftJob?.cancel()
+        _dialogState.value = NextMatchDialogState.Hidden
+        pendingNavigate = null
     }
 }

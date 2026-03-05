@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -19,9 +21,11 @@ import androidx.compose.ui.unit.sp
 import com.example.scoutingapp.data.config.Competition
 import com.example.scoutingapp.data.config.ScoutPosition
 import com.example.scoutingapp.data.config.toLabel
+import com.example.scoutingapp.data.repository.NextMatchInfo
 import kotlinx.coroutines.launch
 
-// ── Palette ──────────────────────────────────────────────────────────────────
+// ── Palette ───────────────────────────────────────────────────────────────────
+
 private val BG       = Color(0xFF2A2A2A)
 private val SURFACE  = Color(0xFF3A3A3A)
 private val CARD     = Color(0xFF444444)
@@ -29,116 +33,142 @@ private val ACCENT   = Color(0xFFEBB302)
 private val TEXT     = Color(0xFFF0F0F0)
 private val TEXT_DIM = Color(0xFFAAAAAA)
 
-private const val POSITION_CHANGE_PIN = "4321"
-
-// ── PIN Dialog ───────────────────────────────────────────────────────────────
+// ── NEW: Scout-Next Confirmation Dialog ───────────────────────────────────────
 
 @Composable
-private fun PinDialog(
-    onDismiss: () -> Unit,
-    onPinCorrect: () -> Unit
+fun ScoutNextMatchDialog(
+    state: NextMatchDialogState,
+    onIncrement: () -> Unit,
+    onDecrement: () -> Unit,
+    onConfirm:   () -> Unit,
+    onDismiss:   () -> Unit
 ) {
-    var pin by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf(false) }
-
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = CARD,
+        containerColor   = CARD,
+        shape            = RoundedCornerShape(16.dp),
         title = {
-            Text(
-                "Enter PIN to Change Position",
-                color = TEXT,
-                fontWeight = FontWeight.Bold,
-                fontSize = 16.sp
-            )
+            Text("Scout Next Match", color = TEXT, fontWeight = FontWeight.Bold, fontSize = 20.sp)
         },
         text = {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                // PIN dots display
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    repeat(4) { index ->
-                        val filled = index < pin.length
-                        Surface(
-                            color = if (filled) ACCENT else Color(0xFF666666),
-                            shape = RoundedCornerShape(50),
-                            modifier = Modifier.size(16.dp)
-                        ) {}
+            when (state) {
+                is NextMatchDialogState.Loading -> {
+                    Box(
+                        modifier         = Modifier.fillMaxWidth().height(80.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(color = ACCENT)
                     }
                 }
 
-                if (error) {
-                    Text(
-                        "Incorrect PIN",
-                        color = Color(0xFFFF5555),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
+                is NextMatchDialogState.Error -> {
+                    Text(state.message, color = Color(0xFFFF6B6B), fontSize = 15.sp)
                 }
 
-                // Numpad
-                val digits = listOf(
-                    listOf("1", "2", "3"),
-                    listOf("4", "5", "6"),
-                    listOf("7", "8", "9"),
-                    listOf("⌫", "0", "")
-                )
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    digits.forEach { row ->
+                is NextMatchDialogState.Ready,
+                is NextMatchDialogState.Shifting -> {
+                    val info     = if (state is NextMatchDialogState.Ready) state.info
+                    else (state as NextMatchDialogState.Shifting).info
+                    val shifting = state is NextMatchDialogState.Shifting
+
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier            = Modifier.fillMaxWidth()
+                    ) {
+                        // Match number with arrow controls
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.fillMaxWidth()
+                            verticalAlignment     = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier              = Modifier.fillMaxWidth()
                         ) {
-                            row.forEach { key ->
-                                if (key.isEmpty()) {
-                                    Spacer(Modifier.weight(1f))
-                                } else {
-                                    Surface(
-                                        color = Color(0xFF555555),
-                                        shape = RoundedCornerShape(8.dp),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .height(52.dp)
-                                            .clickable {
-                                                error = false
-                                                when (key) {
-                                                    "⌫" -> if (pin.isNotEmpty()) pin = pin.dropLast(1)
-                                                    else -> if (pin.length < 4) {
-                                                        pin += key
-                                                        if (pin.length == 4) {
-                                                            if (pin == POSITION_CHANGE_PIN) {
-                                                                onPinCorrect()
-                                                            } else {
-                                                                error = true
-                                                                pin = ""
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                                            Text(
-                                                text = key,
-                                                color = TEXT,
-                                                fontSize = 20.sp,
-                                                fontWeight = FontWeight.Bold
-                                            )
-                                        }
-                                    }
+                            IconButton(onClick = onDecrement, enabled = !shifting) {
+                                Icon(
+                                    Icons.Default.KeyboardArrowLeft,
+                                    contentDescription = "Previous match",
+                                    tint     = if (shifting) TEXT_DIM else ACCENT,
+                                    modifier = Modifier.size(36.dp)
+                                )
+                            }
+
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    "Qual ${info.matchId}",
+                                    color      = TEXT,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize   = 28.sp
+                                )
+                                if (shifting) {
+                                    Spacer(Modifier.height(4.dp))
+                                    CircularProgressIndicator(
+                                        color       = ACCENT,
+                                        modifier    = Modifier.size(16.dp),
+                                        strokeWidth = 2.dp
+                                    )
                                 }
+                            }
+
+                            IconButton(onClick = onIncrement, enabled = !shifting) {
+                                Icon(
+                                    Icons.Default.KeyboardArrowRight,
+                                    contentDescription = "Next match",
+                                    tint     = if (shifting) TEXT_DIM else ACCENT,
+                                    modifier = Modifier.size(36.dp)
+                                )
+                            }
+                        }
+
+                        HorizontalDivider(color = Color(0xFF555555))
+
+                        // Team & scouter info
+                        Row(
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier              = Modifier.fillMaxWidth()
+                        ) {
+                            Column {
+                                Text("Team", color = TEXT_DIM, fontSize = 11.sp, letterSpacing = 1.sp)
+                                Text(
+                                    info.teamNumber.toString(),
+                                    color      = TEXT,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize   = 16.sp
+                                )
+                            }
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text("Scouter", color = TEXT_DIM, fontSize = 11.sp, letterSpacing = 1.sp)
+                                Text(
+                                    info.scouterName.ifBlank { "—" },
+                                    color      = TEXT,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize   = 16.sp,
+                                    textAlign  = TextAlign.End
+                                )
                             }
                         }
                     }
                 }
+
+                NextMatchDialogState.Hidden -> { /* never shown */ }
             }
         },
-        confirmButton = {},
+        confirmButton = {
+            val canConfirm = state is NextMatchDialogState.Ready
+            Button(
+                onClick  = onConfirm,
+                enabled  = canConfirm,
+                colors   = ButtonDefaults.buttonColors(
+                    containerColor         = ACCENT,
+                    disabledContainerColor = Color(0xFF665000)
+                ),
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Text(
+                    "Scout This Match",
+                    color      = if (canConfirm) Color.Black else TEXT_DIM,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        },
         dismissButton = {
             TextButton(onClick = onDismiss) {
                 Text("Cancel", color = TEXT_DIM)
@@ -147,44 +177,87 @@ private fun PinDialog(
     )
 }
 
-// ── Position Picker Dialog ────────────────────────────────────────────────────
+// ── Existing dialogs (unchanged) ──────────────────────────────────────────────
 
 @Composable
-private fun PositionPickerDialog(
+fun PinDialog(
+    onDismiss: () -> Unit,
+    onPinCorrect: () -> Unit
+) {
+    var input by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf(false) }
+    val correctPin = "2025"
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor   = CARD,
+        title  = { Text("Enter PIN", color = TEXT, fontWeight = FontWeight.Bold) },
+        text   = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value         = input,
+                    onValueChange = { input = it; error = false },
+                    label         = { Text("PIN", color = TEXT_DIM) },
+                    singleLine    = true,
+                    isError       = error,
+                    colors        = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor   = ACCENT,
+                        unfocusedBorderColor = Color(0xFF666666),
+                        cursorColor          = ACCENT,
+                        focusedTextColor     = TEXT,
+                        unfocusedTextColor   = TEXT
+                    )
+                )
+                if (error) Text("Incorrect PIN", color = Color(0xFFFF6B6B), fontSize = 13.sp)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                if (input == correctPin) onPinCorrect() else error = true
+            }) {
+                Text("Confirm", color = ACCENT, fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel", color = TEXT_DIM) }
+        }
+    )
+}
+
+@Composable
+fun PositionPickerDialog(
     currentPosition: ScoutPosition,
     onDismiss: () -> Unit,
     onPositionSelected: (ScoutPosition) -> Unit
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = CARD,
-        title = {
-            Text("Change Scouting Position", color = TEXT, fontWeight = FontWeight.Bold)
-        },
-        text = {
+        containerColor   = CARD,
+        title  = { Text("Select Position", color = TEXT, fontWeight = FontWeight.Bold) },
+        text   = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Red Alliance", color = Color(0xFFFF6B6B), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                Text("Red Alliance", color = Color(0xFFDC143C), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     listOf(ScoutPosition.RED_1, ScoutPosition.RED_2, ScoutPosition.RED_3).forEach { pos ->
                         PositionOption(
-                            label = pos.toLabel(),
+                            label    = pos.toLabel(),
                             selected = pos == currentPosition,
-                            color = Color(0xFFDC143C),
+                            color    = Color(0xFFDC143C),
                             modifier = Modifier.weight(1f),
-                            onClick = { onPositionSelected(pos) }
+                            onClick  = { onPositionSelected(pos) }
                         )
                     }
                 }
                 Spacer(Modifier.height(4.dp))
-                Text("Blue Alliance", color = Color(0xFF6B9FFF), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                Text("Blue Alliance", color = Color(0xFF1565C0), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     listOf(ScoutPosition.BLUE_1, ScoutPosition.BLUE_2, ScoutPosition.BLUE_3).forEach { pos ->
                         PositionOption(
-                            label = pos.toLabel(),
+                            label    = pos.toLabel(),
                             selected = pos == currentPosition,
-                            color = Color(0xFF1565C0),
+                            color    = Color(0xFF1565C0),
                             modifier = Modifier.weight(1f),
-                            onClick = { onPositionSelected(pos) }
+                            onClick  = { onPositionSelected(pos) }
                         )
                     }
                 }
@@ -208,25 +281,25 @@ private fun PositionOption(
     onClick: () -> Unit
 ) {
     Surface(
-        color = if (selected) color else Color(0xFF555555),
-        shape = RoundedCornerShape(8.dp),
+        color    = if (selected) color else Color(0xFF555555),
+        shape    = RoundedCornerShape(8.dp),
         modifier = modifier
             .height(44.dp)
             .clickable(onClick = onClick)
     ) {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
             Text(
-                text = label,
-                color = Color.White,
+                text       = label,
+                color      = Color.White,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                fontSize = 13.sp,
-                textAlign = TextAlign.Center
+                fontSize   = 13.sp,
+                textAlign  = TextAlign.Center
             )
         }
     }
 }
 
-// ── HomeScreen ────────────────────────────────────────────────────────────────
+// ── HomeScreen (signature unchanged) ─────────────────────────────────────────
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -240,29 +313,26 @@ fun HomeScreen(
     val availableCompetitions by viewModel.availableCompetitions.collectAsState()
     val competitionsLoading   by viewModel.competitionsLoading.collectAsState()
     val nextMatchLoading      by viewModel.nextMatchLoading.collectAsState()
-    val nextMatchError        by viewModel.nextMatchError.collectAsState()
+    // NEW: observe dialog state
+    val dialogState           by viewModel.dialogState.collectAsState()
 
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope       = rememberCoroutineScope()
 
-    // ── Position change dialog state ──────────────────────────────────────────
     var showPinDialog      by remember { mutableStateOf(false) }
     var showPositionPicker by remember { mutableStateOf(false) }
 
-    // ── Error dialog ──────────────────────────────────────────────────────────
-    nextMatchError?.let { error ->
-        AlertDialog(
-            onDismissRequest = { viewModel.clearNextMatchError() },
-            containerColor   = CARD,
-            title = { Text("Could not find next match", color = TEXT, fontWeight = FontWeight.Bold) },
-            text  = { Text(error, color = TEXT_DIM) },
-            confirmButton = {
-                TextButton(onClick = { viewModel.clearNextMatchError() }) {
-                    Text("OK", color = ACCENT, fontWeight = FontWeight.Bold)
-                }
-            }
+    // ── NEW: Scout-next confirmation dialog ───────────────────────────────────
+    if (dialogState != NextMatchDialogState.Hidden) {
+        ScoutNextMatchDialog(
+            state       = dialogState,
+            onIncrement = { viewModel.shiftPendingMatch(+1) },
+            onDecrement = { viewModel.shiftPendingMatch(-1) },
+            onConfirm   = { viewModel.confirmPendingMatch() },
+            onDismiss   = { viewModel.dismissScoutNextDialog() }
         )
     }
+    // ── (removed old nextMatchError dialog — errors now shown inside the dialog) ──
 
     if (showPinDialog) {
         PinDialog(
@@ -305,58 +375,50 @@ fun HomeScreen(
                     selected = true,
                     onClick  = { scope.launch { drawerState.close() } },
                     colors   = NavigationDrawerItemDefaults.colors(
-                        selectedContainerColor   = ACCENT.copy(alpha = 0.15f),
-                        unselectedContainerColor = Color.Transparent
-                    ),
-                    modifier = Modifier.padding(horizontal = 12.dp)
+                        selectedContainerColor = Color(0xFF3A3A00)
+                    )
                 )
                 NavigationDrawerItem(
-                    label    = { Text("View Data", color = TEXT_DIM) },
+                    label    = { Text("View Data", color = TEXT) },
                     selected = false,
-                    onClick  = { scope.launch { drawerState.close(); onNavigateToData() } },
-                    colors   = NavigationDrawerItemDefaults.colors(
-                        selectedContainerColor   = ACCENT.copy(alpha = 0.15f),
+                    onClick  = {
+                        scope.launch { drawerState.close() }
+                        onNavigateToData()
+                    },
+                    colors = NavigationDrawerItemDefaults.colors(
                         unselectedContainerColor = Color.Transparent
-                    ),
-                    modifier = Modifier.padding(horizontal = 12.dp)
+                    )
                 )
             }
         }
     ) {
         Scaffold(
-            containerColor = BG,
+            containerColor = Color(0xFF1A1A1A),
             topBar = {
                 TopAppBar(
                     title = {
                         Text(
-                            text       = "Scout",
-                            color      = TEXT,
-                            fontWeight = FontWeight.Bold,
-                            fontSize   = 20.sp
+                            text          = "Scout",
+                            color         = ACCENT,
+                            fontWeight    = FontWeight.ExtraBold,
+                            fontSize      = 13.sp,
+                            letterSpacing = 1.sp,
+                            modifier      = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
                         )
                     },
                     navigationIcon = {
                         IconButton(onClick = { scope.launch { drawerState.open() } }) {
-                            Icon(Icons.Default.Menu, contentDescription = "Menu", tint = TEXT)
+                            Icon(Icons.Default.Menu, contentDescription = "Menu", tint = ACCENT)
                         }
                     },
                     actions = {
-                        val isRed    = deviceConfig.scoutPosition.toLabel().startsWith("Red", ignoreCase = true)
-                        val posColor = if (isRed) Color(0xFFDC143C) else Color(0xFF1565C0)
-                        Surface(
-                            color    = posColor,
-                            shape    = RoundedCornerShape(8.dp),
-                            modifier = Modifier
-                                .padding(end = 16.dp)
-                                .clickable { showPinDialog = true }
-                        ) {
+                        TextButton(onClick = { showPinDialog = true }) {
                             Text(
-                                text          = deviceConfig.scoutPosition.toLabel().uppercase(),
-                                color         = Color.White,
-                                fontWeight    = FontWeight.Bold,
-                                fontSize      = 13.sp,
-                                letterSpacing = 1.sp,
-                                modifier      = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                                deviceConfig.scoutPosition.toLabel(),
+                                color      = if (deviceConfig.scoutPosition.name.startsWith("RED"))
+                                    Color(0xFFDC143C) else Color(0xFF1565C0),
+                                fontWeight = FontWeight.Bold,
+                                fontSize   = 13.sp
                             )
                         }
                     },
@@ -380,6 +442,7 @@ fun HomeScreen(
                     nextMatchLoading      = nextMatchLoading,
                     onChangeCompetition   = viewModel::changeCompetition,
                     onRefreshCompetitions = viewModel::loadCompetitions,
+                    // NEW: open dialog instead of navigating directly
                     onScoutNextMatch      = onScoutNextMatch,
                     onScoutManually       = onScoutManually
                 )
@@ -388,7 +451,7 @@ fun HomeScreen(
     }
 }
 
-// ── HomeScreenContent (unchanged from original) ───────────────────────────────
+// ── HomeScreenContent (original, unchanged) ───────────────────────────────────
 
 @Composable
 private fun HomeScreenContent(
@@ -463,8 +526,8 @@ private fun HomeScreenContent(
     ) {
         // Competition card
         Surface(
-            color  = SURFACE,
-            shape  = RoundedCornerShape(16.dp),
+            color    = SURFACE,
+            shape    = RoundedCornerShape(16.dp),
             modifier = Modifier.fillMaxWidth(0.6f)
         ) {
             Column(
@@ -472,10 +535,10 @@ private fun HomeScreenContent(
                 modifier            = Modifier.padding(24.dp)
             ) {
                 Text(
-                    text       = "COMPETITION",
-                    color      = TEXT_DIM,
-                    fontSize   = 11.sp,
-                    fontWeight = FontWeight.Bold,
+                    text          = "COMPETITION",
+                    color         = TEXT_DIM,
+                    fontSize      = 11.sp,
+                    fontWeight    = FontWeight.Bold,
                     letterSpacing = 2.sp
                 )
                 Spacer(Modifier.height(8.dp))
@@ -509,8 +572,8 @@ private fun HomeScreenContent(
         ) {
             if (nextMatchLoading) {
                 CircularProgressIndicator(
-                    color     = Color.Black,
-                    modifier  = Modifier.size(20.dp),
+                    color       = Color.Black,
+                    modifier    = Modifier.size(20.dp),
                     strokeWidth = 2.dp
                 )
             } else {

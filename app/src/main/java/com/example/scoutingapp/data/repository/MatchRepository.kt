@@ -53,7 +53,6 @@ class MatchRepository(
             val qualsTable = tables.quals(competition)
             val dataTable  = tables.data(competition, position)
 
-            // Fetch all matches and all scouted IDs in parallel
             val allMatches = supabase.supabase
                 .from(qualsTable)
                 .select()
@@ -67,8 +66,58 @@ class MatchRepository(
 
             Result.success(
                 NextMatchInfo(
-                    matchId    = next.id,
-                    teamNumber = getTeamNumber(next, position),
+                    matchId     = next.id,
+                    teamNumber  = getTeamNumber(next, position),
+                    scouterName = getScouterName(next, position)
+                )
+            )
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    /**
+     * NEW: Starting from [currentMatchId], find the next unscouted match in
+     * [direction] (+1 forward, -1 backward), skipping already-scouted matches.
+     */
+    suspend fun findNextUnscoutedFrom(
+        competition: Competition,
+        position: ScoutPosition,
+        currentMatchId: Int,
+        direction: Int
+    ): Result<NextMatchInfo> {
+        require(direction == 1 || direction == -1) { "direction must be +1 or -1" }
+
+        return try {
+            val qualsTable = tables.quals(competition)
+            val dataTable  = tables.data(competition, position)
+
+            val allMatches = supabase.supabase
+                .from(qualsTable)
+                .select()
+                .decodeList<QualMatch>()
+                .sortedBy { it.id }
+
+            val scoutedIds = fetchScoutedIds(dataTable)
+
+            val candidates = if (direction > 0) {
+                allMatches.filter { it.id > currentMatchId && it.id !in scoutedIds }
+            } else {
+                allMatches.filter { it.id < currentMatchId && it.id !in scoutedIds }.reversed()
+            }
+
+            val next = candidates.firstOrNull()
+                ?: return Result.failure(
+                    Exception(
+                        if (direction > 0) "No more unscouted matches after Qual $currentMatchId"
+                        else               "No unscouted matches before Qual $currentMatchId"
+                    )
+                )
+
+            Result.success(
+                NextMatchInfo(
+                    matchId     = next.id,
+                    teamNumber  = getTeamNumber(next, position),
                     scouterName = getScouterName(next, position)
                 )
             )

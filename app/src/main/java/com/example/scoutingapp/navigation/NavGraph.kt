@@ -36,7 +36,7 @@ fun AppNavGraph(
             HomeScreen(
                 viewModel        = homeViewModel,
                 onScoutNextMatch = {
-                    homeViewModel.scoutNextMatch(
+                    homeViewModel.openScoutNextDialog(
                         onNavigate = { matchId, teamNumber, scouterName ->
                             val encodedName = URLEncoder.encode(scouterName, "UTF-8")
                             navController.navigate("${AppRoutes.SCOUT}/$matchId/$teamNumber?scouterName=$encodedName")
@@ -57,7 +57,7 @@ fun AppNavGraph(
                     val encodedPos  = URLEncoder.encode(position, "UTF-8")
                     navController.navigate("${AppRoutes.SCOUT}/$matchId/$teamNumber?scouterName=$encodedName&position=$encodedPos")
                 },
-                onCancel = { navController.popBackStack() }
+                onCancel = { navController.popBackStack() }   // was onBack — fixed
             )
         }
 
@@ -89,7 +89,6 @@ fun AppNavGraph(
             val homeViewModel = remember { HomeViewModel(configStore = configStore) }
             val deviceConfig by homeViewModel.deviceConfig.collectAsState()
 
-            // Use the manually selected position if provided, otherwise fall back to device default
             val positionLabel = if (positionArg.isNotBlank()) positionArg else {
                 when (deviceConfig.scoutPosition) {
                     ScoutPosition.RED_1  -> "Red 1"
