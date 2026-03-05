@@ -56,15 +56,11 @@ data class ScoutUiState(
 ) {
     val remainingSec: Int get() = max(0, totalDurationSec - elapsedSec)
 
-    /**
-     * True only when both required end-of-match fields have been filled in:
-     *   - won_match: must be a non-null Boolean (user tapped YES or NO)
-     *   - alliance_fuel_score: must be a non-empty string (user entered at least one digit)
-     */
     val canSubmit: Boolean get() {
-        val wonMatchFilled = data["won_match"] as? Boolean != null
-        val fuelScoreFilled = (data["alliance_fuel_score"] as? String).orEmpty().isNotBlank()
-        return wonMatchFilled && fuelScoreFilled
+        val wonMatchFilled   = data["won_match"] as? Boolean != null
+        val autoFuelFilled   = (data["alliance_auto_fuel_score"] as? String).orEmpty().isNotBlank()
+        val teleopFuelFilled = (data["alliance_teleop_fuel_score"] as? String).orEmpty().isNotBlank()
+        return wonMatchFilled && autoFuelFilled && teleopFuelFilled
     }
 }
 
@@ -145,25 +141,26 @@ class ScoutViewModel(
                 "end_intake" to 0, "end_shoot" to 0, "end_defend" to 0
             ),
             data = mutableMapOf(
-                "id"                  to matchId,
-                "team_number"         to teamNumber,
-                "preload"             to false,
-                "on_field"            to true,
-                "won_auto"            to null,
-                "bump"                to false,
-                "trench"              to false,
-                "ground_intake"       to false,
-                "station"             to false,
-                "driver_skill"        to 3,
-                "aclimb_level"        to 0,
-                "eclimb_level"        to 0,
-                "fuel_percent"        to 0,
-                "alliance_fuel_score" to "",   // blank = not yet entered
-                "won_match"           to null, // null = not yet picked
-                "notes"               to "",
-                "avg_intake"          to 0.0,
-                "avg_shoot"           to 0.0,
-                "avg_defend"          to 0.0
+                "id"                         to matchId,
+                "team_number"                to teamNumber,
+                "preload"                    to false,
+                "on_field"                   to true,
+                "won_auto"                   to null,
+                "bump"                       to false,
+                "trench"                     to false,
+                "ground_intake"              to false,
+                "station"                    to false,
+                "driver_skill"               to 3,
+                "aclimb_level"               to 0,
+                "eclimb_level"               to 0,
+                "fuel_percent"               to 0,
+                "alliance_auto_fuel_score"   to "",
+                "alliance_teleop_fuel_score" to "",
+                "won_match"                  to null,
+                "notes"                      to "",
+                "avg_intake"                 to 0.0,
+                "avg_shoot"                  to 0.0,
+                "avg_defend"                 to 0.0
             ),
             totalDurationSec = 160
         )
@@ -257,30 +254,31 @@ class ScoutViewModel(
                 withContext(Dispatchers.Main) {
                     uiState = uiState.copy(elapsedSec = elapsed)
 
-                    val newStage = when {
-                        elapsed >= 20 && uiState.autoWinner == null -> ScoutStage.AutoWinnerScreen
-                        else -> stageForSecond(elapsed)
+                    if (uiState.stage != ScoutStage.Summary) {
+                        val newStage = when {
+                            elapsed >= 20 && uiState.autoWinner == null -> ScoutStage.AutoWinnerScreen
+                            else -> stageForSecond(elapsed)
+                        }
+                        uiState = uiState.copy(stage = newStage)
                     }
-                    uiState = uiState.copy(stage = newStage)
                 }
                 if (elapsed >= uiState.totalDurationSec) break
             }
         }
     }
 
+    // When the timer reaches the end, stay on Endgame — the user manually proceeds to Summary.
     private fun stageForSecond(sec: Int): ScoutStage {
-        val current = phasePlan.lastOrNull { sec >= it.startSec }?.stage ?: ScoutStage.Auto
-        return if (sec >= uiState.totalDurationSec) ScoutStage.Summary else current
+        return phasePlan.lastOrNull { sec >= it.startSec }?.stage ?: ScoutStage.Auto
     }
 
     private fun activeShiftsFor(alliance: Alliance, winner: Alliance): Set<Int> =
         if (alliance == winner) setOf(2, 4) else setOf(1, 3)
 
     fun submitData(onSuccess: () -> Unit) {
-        // Safety net: should not be reachable via UI, but guard anyway
         if (!uiState.canSubmit) {
             uiState = uiState.copy(
-                submitError = "Please fill in Won Match and Alliance Fuel Score before submitting."
+                submitError = "Please fill in Won Match and Alliance Fuel Scores before submitting."
             )
             return
         }
@@ -292,6 +290,9 @@ class ScoutViewModel(
                 calculateAverages()
 
                 val d = uiState.data
+                val autoScore   = (d["alliance_auto_fuel_score"]   as? String)?.toIntOrNull() ?: 0
+                val teleopScore = (d["alliance_teleop_fuel_score"]  as? String)?.toIntOrNull() ?: 0
+
                 val payload = ScoutDataPayload(
                     id                 = d["id"] as Int,
                     preload            = d["preload"] as? Boolean ?: false,
@@ -305,8 +306,8 @@ class ScoutViewModel(
                     aclimbLevel        = d["aclimb_level"] as? Int ?: 0,
                     eclimbLevel        = d["eclimb_level"] as? Int ?: 0,
                     fuelPercent        = d["fuel_percent"] as? Int ?: 0,
-                    allianceFuelScore  = (d["alliance_fuel_score"] as? String)?.toIntOrNull() ?: 0,
-                    wonMatch           = d["won_match"] as Boolean, // safe: canSubmit guarantees non-null
+                    allianceFuelScore  = autoScore + teleopScore,
+                    wonMatch           = d["won_match"] as Boolean,
                     notes              = d["notes"] as? String ?: "",
                     avgIntake          = (d["avg_intake"] as? Double) ?: 0.0,
                     avgShoot           = (d["avg_shoot"] as? Double) ?: 0.0,

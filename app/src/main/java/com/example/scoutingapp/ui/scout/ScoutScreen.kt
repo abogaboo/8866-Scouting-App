@@ -175,15 +175,16 @@ fun ScoutScreen(
 
         is ScoutStage.Endgame -> {
             EndgameStage(
-                teamNumber    = state.teamNumber,
-                matchId       = state.matchId,
-                positionLabel = state.positionLabel,
-                clockText     = vm.formatClock(),
-                scouterName   = state.scouterName,
-                intakeTotalMs = state.timeTotals["end_intake"] ?: 0L,
-                shootTotalMs  = state.timeTotals["end_shoot"] ?: 0L,
-                defendTotalMs = state.timeTotals["end_defend"] ?: 0L,
-                onTimeUpdate  = { action, ms -> vm.addTime(action, ms) }
+                teamNumber         = state.teamNumber,
+                matchId            = state.matchId,
+                positionLabel      = state.positionLabel,
+                clockText          = vm.formatClock(),
+                scouterName        = state.scouterName,
+                intakeTotalMs      = state.timeTotals["end_intake"] ?: 0L,
+                shootTotalMs       = state.timeTotals["end_shoot"] ?: 0L,
+                defendTotalMs      = state.timeTotals["end_defend"] ?: 0L,
+                onTimeUpdate       = { action, ms -> vm.addTime(action, ms) },
+                onProceedToSummary = { vm.setStage(ScoutStage.Summary) }
             )
         }
 

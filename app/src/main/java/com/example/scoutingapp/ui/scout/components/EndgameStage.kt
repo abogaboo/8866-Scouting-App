@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,7 +38,8 @@ fun EndgameStage(
     intakeTotalMs: Long,
     shootTotalMs: Long,
     defendTotalMs: Long,
-    onTimeUpdate: (action: String, additionalMs: Long) -> Unit
+    onTimeUpdate: (action: String, additionalMs: Long) -> Unit,
+    onProceedToSummary: () -> Unit
 ) {
     val isRed = positionLabel.startsWith("Red", ignoreCase = true)
     val allianceColor = if (isRed) Color(0xFFDC143C) else Color(0xFF1E90FF)
@@ -123,6 +126,19 @@ fun EndgameStage(
                 fontSize = 32.sp,
                 fontWeight = FontWeight.Bold
             )
+
+            Button(
+                onClick = onProceedToSummary,
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4CAF50)),
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Text(
+                    text = "Proceed to Summary →",
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp
+                )
+            }
         }
 
         Spacer(Modifier.height(24.dp))
