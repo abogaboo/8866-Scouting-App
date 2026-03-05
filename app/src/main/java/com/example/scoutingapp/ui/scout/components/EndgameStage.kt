@@ -34,6 +34,7 @@ fun EndgameStage(
     matchId: Int,
     positionLabel: String,
     clockText: String,
+    remainingSec: Int,
     scouterName: String,
     intakeTotalMs: Long,
     shootTotalMs: Long,
@@ -127,17 +128,19 @@ fun EndgameStage(
                 fontWeight = FontWeight.Bold
             )
 
-            Button(
-                onClick = onProceedToSummary,
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4CAF50)),
-                shape = RoundedCornerShape(8.dp)
-            ) {
-                Text(
-                    text = "Proceed to Summary →",
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp
-                )
+            if (remainingSec == 0) {
+                Button(
+                    onClick = onProceedToSummary,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4CAF50)),
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text(
+                        text = "Proceed to Summary →",
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp
+                    )
+                }
             }
         }
 
