@@ -247,8 +247,10 @@ class DataRepository(
 
         // Fuel per match: for each row, estimate = allianceFuelScore * fuelPercent / 100
         val fuelPerMatchVals = rows.mapNotNull { row ->
-            val score = row.int("alliance_fuel_score")?.toDouble()
-                ?: row.double("alliance_fuel_score")
+            val autoF = row.int("alliance_auto_fuel_score")?.toDouble() ?: row.double("alliance_auto_fuel_score") ?: 0.0
+            val teleopF = row.int("alliance_teleop_fuel_score")?.toDouble() ?: row.double("alliance_teleop_fuel_score") ?: 0.0
+            val score: Double? = if (autoF == 0.0 && teleopF == 0.0 && row.int("alliance_auto_fuel_score") == null) null
+            else autoF + teleopF
             val pctVal = row.int("fuel_percent")?.toDouble()
                 ?: row.double("fuel_percent")
             if (score != null && pctVal != null) score * pctVal / 100.0

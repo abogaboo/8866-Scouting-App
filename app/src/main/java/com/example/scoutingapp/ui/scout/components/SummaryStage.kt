@@ -45,7 +45,8 @@ fun SummaryStage(
     aclimbLevel: Int,           // 0–3
     eclimbLevel: Int,           // 0–3
     fuelPercent: Int,           // 0–100
-    allianceFuelScore: String,  // numeric string
+    allianceAutoFuelScore: String,
+    allianceTeleopFuelScore: String,
     wonMatch: Boolean?,         // boolean or null
     notes: String,
     isSubmitting: Boolean = false,
@@ -59,7 +60,8 @@ fun SummaryStage(
     onAclimbLevelChange: (Int) -> Unit,
     onEclimbLevelChange: (Int) -> Unit,
     onFuelPercentChange: (Int) -> Unit,
-    onAllianceFuelScoreChange: (String) -> Unit,
+    onAllianceAutoFuelScoreChange: (String) -> Unit,
+    onAllianceTeleopFuelScoreChange: (String) -> Unit,
     onWonMatchChange: (Boolean) -> Unit,
     onNotesChange: (String) -> Unit,
     onSubmit: () -> Unit
@@ -300,37 +302,81 @@ fun SummaryStage(
                 }
 
                 SectionCard(
-                    title = "Total Alliance Fuel Score",
+                    title = "Alliance Fuel Score",
                     icon = null,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    val fuelMissing = allianceFuelScore.isBlank() && !canSubmit
-                    OutlinedTextField(
-                        value = allianceFuelScore,
-                        onValueChange = { new ->
-                            if (new.all { it.isDigit() }) onAllianceFuelScoreChange(new)
-                        },
+                    val autoMissing = allianceAutoFuelScore.isBlank() && !canSubmit
+                    val teleopMissing = allianceTeleopFuelScore.isBlank() && !canSubmit
+                    val autoVal = allianceAutoFuelScore.toIntOrNull() ?: 0
+                    val teleopVal = allianceTeleopFuelScore.toIntOrNull() ?: 0
+                    val total = autoVal + teleopVal
+
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
-                        placeholder = {
-                            Text("Enter score", color = TEXT_DIM, fontSize = 13.sp)
-                        },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true,
-                        isError = fuelMissing,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = TEXT,
-                            unfocusedTextColor = TEXT,
-                            focusedContainerColor = Color(0xFF333333),
-                            unfocusedContainerColor = Color(0xFF333333),
-                            focusedBorderColor = allianceLight,
-                            unfocusedBorderColor = Color(0xFF666666),
-                            errorBorderColor = Color(0xFFFF5252),
-                            errorTextColor = TEXT
-                        )
-                    )
-                    if (fuelMissing) {
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Auto", color = TEXT_DIM, fontSize = 12.sp,
+                                modifier = Modifier.padding(bottom = 4.dp))
+                            OutlinedTextField(
+                                value = allianceAutoFuelScore,
+                                onValueChange = { new ->
+                                    if (new.all { it.isDigit() }) onAllianceAutoFuelScoreChange(new)
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                placeholder = { Text("Enter score", color = TEXT_DIM, fontSize = 13.sp) },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                singleLine = true,
+                                isError = autoMissing,
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedTextColor = TEXT, unfocusedTextColor = TEXT,
+                                    focusedContainerColor = Color(0xFF333333),
+                                    unfocusedContainerColor = Color(0xFF333333),
+                                    focusedBorderColor = allianceLight,
+                                    unfocusedBorderColor = Color(0xFF666666),
+                                    errorBorderColor = Color(0xFFFF5252),
+                                    errorTextColor = TEXT
+                                )
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Teleop", color = TEXT_DIM, fontSize = 12.sp,
+                                modifier = Modifier.padding(bottom = 4.dp))
+                            OutlinedTextField(
+                                value = allianceTeleopFuelScore,
+                                onValueChange = { new ->
+                                    if (new.all { it.isDigit() }) onAllianceTeleopFuelScoreChange(new)
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                placeholder = { Text("Enter score", color = TEXT_DIM, fontSize = 13.sp) },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                singleLine = true,
+                                isError = teleopMissing,
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedTextColor = TEXT, unfocusedTextColor = TEXT,
+                                    focusedContainerColor = Color(0xFF333333),
+                                    unfocusedContainerColor = Color(0xFF333333),
+                                    focusedBorderColor = allianceLight,
+                                    unfocusedBorderColor = Color(0xFF666666),
+                                    errorBorderColor = Color(0xFFFF5252),
+                                    errorTextColor = TEXT
+                                )
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Total", color = TEXT_DIM, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                        Text("$total pts", color = allianceLight, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    }
+                    if (autoMissing || teleopMissing) {
                         Text(
-                            text = "Required before submitting",
+                            text = "Both fields required before submitting",
                             color = Color(0xFFFF5252),
                             fontSize = 11.sp,
                             modifier = Modifier.padding(top = 4.dp)
@@ -492,12 +538,8 @@ fun SummaryStage(
 
                 // Explanation of why the button is locked
                 if (!canSubmit && !isSubmitting) {
-                    val missing = buildList {
-                        if (wonMatch == null) add("Won Match")
-                        if (allianceFuelScore.isBlank()) add("Alliance Fuel Score")
-                    }
                     Text(
-                        text = "Fill in: ${missing.joinToString(" & ")}",
+                        text = "Fill in all fields..",
                         color = Color(0xFFFF5252),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,

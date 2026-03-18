@@ -77,7 +77,8 @@ data class ScoutDataPayload(
     @SerialName("aclimb_level")        val aclimbLevel: Int,
     @SerialName("eclimb_level")        val eclimbLevel: Int,
     @SerialName("fuel_percent")        val fuelPercent: Int,
-    @SerialName("alliance_fuel_score") val allianceFuelScore: Int,
+    @SerialName("alliance_auto_fuel_score") val allianceAutoFuelScore: Int,
+    @SerialName("alliance_teleop_fuel_score") val allianceTeleopFuelScore: Int,
     @SerialName("won_match")           val wonMatch: Boolean,
     val notes: String,
     @SerialName("avg_intake")          val avgIntake: Double,
@@ -287,7 +288,8 @@ class ScoutViewModel(
                 calculateAverages()
 
                 val d = uiState.data
-                val fuelScore = (d["alliance_fuel_score"] as? String)?.toIntOrNull() ?: 0
+                val autoScore = (d["alliance_auto_fuel_score"] as? String)?.toIntOrNull() ?: 0
+                val teleopScore = (d["alliance_teleop_fuel_score"] as? String)?.toIntOrNull() ?: 0
 
                 val payload = ScoutDataPayload(
                     id                 = d["id"] as Int,
@@ -302,7 +304,8 @@ class ScoutViewModel(
                     aclimbLevel        = d["aclimb_level"] as? Int ?: 0,
                     eclimbLevel        = d["eclimb_level"] as? Int ?: 0,
                     fuelPercent        = d["fuel_percent"] as? Int ?: 0,
-                    allianceFuelScore  = fuelScore,
+                    allianceAutoFuelScore = autoScore,
+                    allianceTeleopFuelScore = teleopScore,
                     wonMatch           = d["won_match"] as Boolean,
                     notes              = d["notes"] as? String ?: "",
                     avgIntake          = (d["avg_intake"] as? Double) ?: 0.0,
