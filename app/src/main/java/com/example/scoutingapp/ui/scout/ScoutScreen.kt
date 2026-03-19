@@ -1,7 +1,6 @@
 package com.example.scoutingapp.ui.scout
 
 import android.util.Log
-import android.util.Log.e
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
