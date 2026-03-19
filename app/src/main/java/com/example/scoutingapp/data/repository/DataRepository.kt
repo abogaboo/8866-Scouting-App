@@ -4,6 +4,7 @@ import android.util.Log
 import com.example.scoutingapp.data.supabase.SupabaseClientProvider
 import com.example.scoutingapp.ui.data.IDataRepository
 import com.example.scoutingapp.ui.data.MatchGroup
+import com.example.scoutingapp.ui.data.PitScoutEntry
 import com.example.scoutingapp.ui.data.TeamAggregate
 import com.example.scoutingapp.ui.data.TeamChip
 import com.example.scoutingapp.ui.data.TeamPosition
@@ -17,6 +18,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 
@@ -202,6 +204,44 @@ class DataRepository(
             null
         }
     }
+
+    override suspend fun fetchAllPitScoutEntries(competition: String, teamNumber: Int): List<PitScoutEntry> {
+        Log.d("DataRepository", "fetchPitScoutEntries: competition=$competition, teamNumber=$teamNumber")
+        return try {
+            supabase.supabase
+                .from("pit_scouting_data")
+                .select {
+                    filter {
+                        eq("competition", competition)
+                        eq("team_number", teamNumber.toString())
+                    }
+                }
+                .decodeList<JsonObject>()
+                .map { row ->
+                    fun JsonObject.str(key: String) =
+                        (this[key] as? JsonPrimitive)?.contentOrNull.orEmpty()
+                    PitScoutEntry(
+                        id = (row["id"] as? JsonPrimitive)?.intOrNull ?: 0,
+                        scouterName = row.str("scouter_name"),
+                        competition = row.str("competition"),
+                        teamNumber = (row["team_number"] as? JsonPrimitive)?.intOrNull ?: 0,
+                        driveTrain = row.str("drive_train"),
+                        driveTrainOther = row.str("drive_train_other"),
+                        shooter = row.str("shooter"),
+                        shooterOther = row.str("shooter_other"),
+                        camera = row.str("camera"),
+                        hopperCapacity = (row["hopper_capacity"] as? JsonPrimitive)?.intOrNull ?: 0,
+                        indexer = row.str("indexer"),
+                        indexerOther = row.str("indexer_other"),
+                        notes = row.str("notes")
+                    )
+                }
+        } catch (e: Exception) {
+            Log.e("DataRepository", "fetchAllPitScoutEntries failed: ${e.message}", e)
+            emptyList()
+        }
+    }
+
 
     // ── Aggregation logic ─────────────────────────────────────────────────────
 

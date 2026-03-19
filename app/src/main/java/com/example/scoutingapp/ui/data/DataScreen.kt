@@ -157,6 +157,8 @@ fun DataScreen(
                     selection = ui.selection,
                     aggregate = ui.aggregate,
                     loading   = ui.aggregateLoading,
+                    pitEntries = ui.pitEntries,
+                    pitLoading = ui.pitLoading,
                     onRefresh = { vm.reloadAggregate() },
                     modifier  = Modifier
                         .weight(1f)
