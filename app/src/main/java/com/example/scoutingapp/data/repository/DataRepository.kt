@@ -213,7 +213,7 @@ class DataRepository(
                 .select {
                     filter {
                         eq("competition", competition)
-                        eq("team_number", teamNumber.toString())
+                        eq("team_number", teamNumber)
                     }
                 }
                 .decodeList<JsonObject>()
@@ -224,7 +224,7 @@ class DataRepository(
                         id = (row["id"] as? JsonPrimitive)?.intOrNull ?: 0,
                         scouterName = row.str("scouter_name"),
                         competition = row.str("competition"),
-                        teamNumber = (row["team_number"] as? JsonPrimitive)?.intOrNull ?: 0,
+                        teamNumber = row.str("team_number"),
                         driveTrain = row.str("drive_train"),
                         driveTrainOther = row.str("drive_train_other"),
                         shooter = row.str("shooter"),

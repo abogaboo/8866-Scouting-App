@@ -83,7 +83,7 @@ data class PitScoutEntry(
     val id: Int,
     val scouterName: String,
     val competition: String,
-    val teamNumber: Int,
+    val teamNumber: String,
     val driveTrain: String,
     val driveTrainOther: String,
     val shooter: String,
