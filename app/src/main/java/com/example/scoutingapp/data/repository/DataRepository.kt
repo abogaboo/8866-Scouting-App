@@ -8,7 +8,6 @@ import com.example.scoutingapp.ui.data.PitScoutEntry
 import com.example.scoutingapp.ui.data.TeamAggregate
 import com.example.scoutingapp.ui.data.TeamChip
 import com.example.scoutingapp.ui.data.TeamPosition
-import com.example.scoutingapp.ui.data.TeamSelection
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.query.Columns
 import kotlinx.coroutines.async
@@ -213,10 +212,11 @@ class DataRepository(
                 .select {
                     filter {
                         eq("competition", competition)
-                        eq("team_number", teamNumber)
+                        eq("team_number", teamNumber).toString()
                     }
                 }
                 .decodeList<JsonObject>()
+                .also { Log.d("DataRepository", "pit rows returned: ${it.size}")}
                 .map { row ->
                     fun JsonObject.str(key: String) =
                         (this[key] as? JsonPrimitive)?.contentOrNull.orEmpty()

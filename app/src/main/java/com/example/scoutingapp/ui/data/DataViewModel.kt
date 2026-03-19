@@ -165,6 +165,7 @@ class DataViewModel(
         viewModelScope.launch {
             _ui.value = _ui.value.copy(pitLoading = true)
             val entries = repository.fetchAllPitScoutEntries(competition, team)
+            Log.d("DataViewModel","pit filter: competition=$competition, team_number = ${teamNumber.toString()}")
             _ui.value = _ui.value.copy(pitLoading = false, pitEntries = entries)
         }
     }
