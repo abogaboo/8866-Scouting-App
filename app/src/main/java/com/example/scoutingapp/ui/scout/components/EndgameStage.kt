@@ -36,9 +36,6 @@ fun EndgameStage(
     clockText: String,
     remainingSec: Int,
     scouterName: String,
-    intakeTotalMs: Long,
-    shootTotalMs: Long,
-    defendTotalMs: Long,
     onTimeUpdate: (action: String, additionalMs: Long) -> Unit,
     onProceedToSummary: () -> Unit
 ) {
@@ -171,21 +168,18 @@ fun EndgameStage(
         ) {
             HoldTimerButton(
                 label = "Intake",
-                totalMs = intakeTotalMs,
                 backgroundColor = Color(0xFFEBB302),
                 textColor = Color.Black,
                 onTimeUpdate = { onTimeUpdate("end_intake", it) }
             )
             HoldTimerButton(
                 label = "Shoot",
-                totalMs = shootTotalMs,
                 backgroundColor = Color(0xFFEBB302),
                 textColor = Color.Black,
                 onTimeUpdate = { onTimeUpdate("end_shoot", it) }
             )
             HoldTimerButton(
                 label = "Defend",
-                totalMs = defendTotalMs,
                 backgroundColor = Color(0xFF6B6B6B),
                 textColor = Color.White,
                 onTimeUpdate = { onTimeUpdate("end_defend", it) }

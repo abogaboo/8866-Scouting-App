@@ -57,7 +57,7 @@ class DataRepository(
                         .sortedBy { it.id }
                 }
 
-                val scoutedDeferred = TeamPosition.values().associateWith { pos ->
+                val scoutedDeferred = TeamPosition.entries.associateWith { pos ->
                     async {
                         try {
                             supabase.supabase
@@ -68,7 +68,7 @@ class DataRepository(
                                 .toSet()
                         } catch (e: Exception) {
                             Log.w("DataRepository", "Failed scouted IDs for $pos: ${e.message}")
-                            emptySet<Int>()
+                            emptySet()
                         }
                     }
                 }
@@ -149,7 +149,7 @@ class DataRepository(
                 }
 
                 // Step 3: fetch each scouted row in parallel, grouped by position table
-                // Group by position to minimise the number of round-trips
+                // Group by position to minimize the number of round-trips
                 val grouped = matchPositionPairs.groupBy { it.second }
                 val rowDeferreds = grouped.map { (pos, pairs) ->
                     async {
@@ -272,13 +272,13 @@ class DataRepository(
         }
 
         // Numeric average (skip nulls)
-        fun avg(key: String, extractor: (JsonObject) -> Double?): Double {
+        fun avg(extractor: (JsonObject) -> Double?): Double {
             val vals = rows.mapNotNull { extractor(it) }
             return if (vals.isEmpty()) 0.0 else vals.average()
         }
 
         // Numeric average that excludes zero values (for action times that weren't recorded)
-        fun avgNonZero(key: String, extractor: (JsonObject) -> Double?): Double {
+        fun avgNonZero(extractor: (JsonObject) -> Double?): Double {
             val vals = rows.mapNotNull { extractor(it) }.filter { it > 0.0 }
             return if (vals.isEmpty()) 0.0 else vals.average()
         }
@@ -314,13 +314,13 @@ class DataRepository(
             trench              = majority("trench"),
             groundIntake        = majority("ground_intake"),
             station             = majority("station"),
-            avgIntake           = round1(avgNonZero("avg_intake") { it.double("avg_intake") }),
-            avgShoot            = round1(avgNonZero("avg_shoot")  { it.double("avg_shoot") }),
-            avgDefend           = round1(avgNonZero("avg_defend") { it.double("avg_defend") }),
-            avgFuelPercent      = round1(avg("fuel_percent")  { it.double("fuel_percent") }),
-            avgDriverSkill      = round1(avg("driver_skill")  { it.double("driver_skill") }),
-            avgAclimb           = round1(avg("aclimb_level")  { it.double("aclimb_level") }),
-            avgEclimb           = round1(avg("eclimb_level")  { it.double("eclimb_level") }),
+            avgIntake           = round1(avgNonZero { it.double("avg_intake") }),
+            avgShoot            = round1(avgNonZero { it.double("avg_shoot") }),
+            avgDefend           = round1(avgNonZero { it.double("avg_defend") }),
+            avgFuelPercent      = round1(avg { it.double("fuel_percent") }),
+            avgDriverSkill      = round1(avg { it.double("driver_skill") }),
+            avgAclimb           = round1(avg { it.double("aclimb_level") }),
+            avgEclimb           = round1(avg { it.double("eclimb_level") }),
             avgFuelPerMatch     = round1(avgFuelPerMatch),
             notes               = notes
         )

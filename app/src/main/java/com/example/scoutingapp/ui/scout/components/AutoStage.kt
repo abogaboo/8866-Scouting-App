@@ -45,9 +45,6 @@ fun AutoStage(
     positionLabel: String,
     clockText: String,
     scouterName: String,
-    intakeTotalMs: Long,
-    shootTotalMs: Long,
-    defendTotalMs: Long,
     onTimeUpdate: (action: String, additionalMs: Long) -> Unit
 ) {
     val isRed = positionLabel.startsWith("Red", ignoreCase = true)
@@ -165,21 +162,18 @@ fun AutoStage(
         ) {
             HoldTimerButton(
                 label = "Intake",
-                totalMs = intakeTotalMs,
                 backgroundColor = Color(0xFFEBB302),
                 textColor = Color.Black,
                 onTimeUpdate = { onTimeUpdate("auto_intake", it) }
             )
             HoldTimerButton(
                 label = "Shoot",
-                totalMs = shootTotalMs,
                 backgroundColor = Color(0xFFEBB302),
                 textColor = Color.Black,
                 onTimeUpdate = { onTimeUpdate("auto_shoot", it) }
             )
             HoldTimerButton(
                 label = "Defend",
-                totalMs = defendTotalMs,
                 backgroundColor = Color(0xFF6B6B6B),
                 textColor = Color.White,
                 onTimeUpdate = { onTimeUpdate("auto_defend", it) }
@@ -193,7 +187,6 @@ fun AutoStage(
 @Composable
 fun HoldTimerButton(
     label: String,
-    totalMs: Long,
     backgroundColor: Color,
     textColor: Color,
     onTimeUpdate: (additionalMs: Long) -> Unit
@@ -229,9 +222,9 @@ fun HoldTimerButton(
                         val pressStart = System.currentTimeMillis()
                         val gapMs = pressStart - lastReleaseTime
 
-                        // If we're within the 200 ms merge window, cancel the
+                        // If within the 200 ms merge window, cancel the
                         // pending commit — this press continues the same sequence.
-                        // Otherwise start fresh (pendingMs should already be 0
+                        // Otherwise, start fresh (pendingMs should already be 0
                         // because the previous commit job ran to completion, but
                         // reset defensively just in case).
                         if (gapMs < 200L) {
@@ -245,7 +238,6 @@ fun HoldTimerButton(
                         // Live display ticker
                         val tickJob = scope.launch {
                             while (true) {
-                                currentPressMs = System.currentTimeMillis() - pressStart
                                 delay(50)
                             }
                         }
@@ -254,7 +246,6 @@ fun HoldTimerButton(
 
                         val heldMs = System.currentTimeMillis() - pressStart
                         tickJob.cancel()
-                        currentPressMs = 0L
                         isPressed = false
                         lastReleaseTime = System.currentTimeMillis()
 

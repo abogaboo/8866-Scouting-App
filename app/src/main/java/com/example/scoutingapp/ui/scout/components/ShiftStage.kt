@@ -34,9 +34,6 @@ fun ShiftStage(
     positionLabel: String,
     clockText: String,
     scouterName: String,
-    intakeTotalMs: Long,
-    shootTotalMs: Long,
-    defendTotalMs: Long,
     onTimeUpdate: (action: String, additionalMs: Long) -> Unit
 ) {
     val prefix = "s${shiftNumber}"
@@ -161,21 +158,18 @@ fun ShiftStage(
         ) {
             HoldTimerButton(
                 label = "Intake",
-                totalMs = intakeTotalMs,
                 backgroundColor = Color(0xFFEBB302),
                 textColor = Color.Black,
                 onTimeUpdate = { onTimeUpdate("${prefix}_intake", it) }
             )
             HoldTimerButton(
                 label = "Shoot",
-                totalMs = shootTotalMs,
                 backgroundColor = Color(0xFFEBB302),
                 textColor = Color.Black,
                 onTimeUpdate = { onTimeUpdate("${prefix}_shoot", it) }
             )
             HoldTimerButton(
                 label = "Defend",
-                totalMs = defendTotalMs,
                 backgroundColor = Color(0xFF6B6B6B),
                 textColor = Color.White,
                 onTimeUpdate = { onTimeUpdate("${prefix}_defend", it) }

@@ -75,9 +75,6 @@ fun ScoutScreen(
                 positionLabel = state.positionLabel,
                 clockText     = vm.formatClock(),
                 scouterName   = state.scouterName,
-                intakeTotalMs = state.timeTotals["auto_intake"] ?: 0L,
-                shootTotalMs  = state.timeTotals["auto_shoot"] ?: 0L,
-                defendTotalMs = state.timeTotals["auto_defend"] ?: 0L,
                 onTimeUpdate  = { action, ms -> vm.addTime(action, ms) }
             )
         }
@@ -101,9 +98,6 @@ fun ScoutScreen(
                 positionLabel = state.positionLabel,
                 clockText     = vm.formatClock(),
                 scouterName   = state.scouterName,
-                intakeTotalMs = 0L,
-                shootTotalMs  = 0L,
-                defendTotalMs = 0L,
                 onTimeUpdate  = { _, _ -> }
             )
         }
@@ -117,9 +111,6 @@ fun ScoutScreen(
                 positionLabel = state.positionLabel,
                 clockText     = vm.formatClock(),
                 scouterName   = state.scouterName,
-                intakeTotalMs = state.timeTotals["s1_intake"] ?: 0L,
-                shootTotalMs  = state.timeTotals["s1_shoot"] ?: 0L,
-                defendTotalMs = state.timeTotals["s1_defend"] ?: 0L,
                 onTimeUpdate  = { action, ms -> vm.addTime(action, ms) }
             )
         }
@@ -133,9 +124,6 @@ fun ScoutScreen(
                 positionLabel = state.positionLabel,
                 clockText     = vm.formatClock(),
                 scouterName   = state.scouterName,
-                intakeTotalMs = state.timeTotals["s2_intake"] ?: 0L,
-                shootTotalMs  = state.timeTotals["s2_shoot"] ?: 0L,
-                defendTotalMs = state.timeTotals["s2_defend"] ?: 0L,
                 onTimeUpdate  = { action, ms -> vm.addTime(action, ms) }
             )
         }
@@ -149,9 +137,6 @@ fun ScoutScreen(
                 positionLabel = state.positionLabel,
                 clockText     = vm.formatClock(),
                 scouterName   = state.scouterName,
-                intakeTotalMs = state.timeTotals["s3_intake"] ?: 0L,
-                shootTotalMs  = state.timeTotals["s3_shoot"] ?: 0L,
-                defendTotalMs = state.timeTotals["s3_defend"] ?: 0L,
                 onTimeUpdate  = { action, ms -> vm.addTime(action, ms) }
             )
         }
@@ -165,9 +150,6 @@ fun ScoutScreen(
                 positionLabel = state.positionLabel,
                 clockText     = vm.formatClock(),
                 scouterName   = state.scouterName,
-                intakeTotalMs = state.timeTotals["s4_intake"] ?: 0L,
-                shootTotalMs  = state.timeTotals["s4_shoot"] ?: 0L,
-                defendTotalMs = state.timeTotals["s4_defend"] ?: 0L,
                 onTimeUpdate  = { action, ms -> vm.addTime(action, ms) }
             )
         }
@@ -179,9 +161,6 @@ fun ScoutScreen(
                 positionLabel      = state.positionLabel,
                 clockText          = vm.formatClock(),
                 scouterName        = state.scouterName,
-                intakeTotalMs      = state.timeTotals["end_intake"] ?: 0L,
-                shootTotalMs       = state.timeTotals["end_shoot"] ?: 0L,
-                defendTotalMs      = state.timeTotals["end_defend"] ?: 0L,
                 onTimeUpdate       = { action, ms -> vm.addTime(action, ms) },
                 onProceedToSummary = { vm.setStage(ScoutStage.Summary) },
                 remainingSec = state.remainingSec
