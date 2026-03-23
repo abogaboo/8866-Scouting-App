@@ -41,9 +41,11 @@ fun ScoutScreen(
                 vm.restoreFrom(saved.copy(scouterName = effectiveName))
             } else {
                 vm.initialize(competition, matchId, teamNumber, positionLabel, scouterName)
+                Log.d("ScoutVM", "initialize called with scouterName = $scouterName")
             }
         } else {
             vm.initialize(competition, matchId, teamNumber, positionLabel, scouterName)
+            Log.d("ScoutVM", "initialize called with scouterName = $scouterName")
         }
     }
 

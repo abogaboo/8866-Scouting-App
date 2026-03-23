@@ -1,6 +1,7 @@
 package com.example.scoutingapp.ui.scout
 
 import android.os.SystemClock
+import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -113,6 +114,7 @@ class ScoutViewModel(
         positionLabel: String,
         scouterName: String
     ) {
+        Log.d("ScoutVM", "uiState.scouterName after initialize=${uiState.scouterName}")
         timerJob?.cancel()
         periodicSaveJob?.cancel()
 
@@ -132,6 +134,7 @@ class ScoutViewModel(
                 "s4_intake" to 0L, "s4_shoot" to 0L, "s4_defend" to 0L,
                 "end_intake" to 0L, "end_shoot" to 0L, "end_defend" to 0L
             ),
+
             timeCounts = mutableMapOf(
                 "auto_intake" to 0, "auto_shoot" to 0, "auto_defend" to 0,
                 "s1_intake" to 0, "s1_shoot" to 0, "s1_defend" to 0,
@@ -164,12 +167,14 @@ class ScoutViewModel(
             ),
             totalDurationSec = 160
         )
+        Log.d("ScoutVM", "uiState.scouterName after initialize=${uiState.scouterName}")
         viewModelScope.launch { saveSnapshot() }
     }
 
 // ── Resume ────────────────────────────────────────────────────────────────
 
     fun restoreFrom(saved: SavedMatchState) {
+        Log.d("ScoutVM", "restoring scouterName=${saved.scouterName}")
         timerJob?.cancel()
         periodicSaveJob?.cancel()
 
@@ -316,6 +321,7 @@ class ScoutViewModel(
 
     private suspend fun saveSnapshot() {
         val s = uiState
+        Log.d("ScoutVM", "saving scouterName=${s.scouterName}")
         val fields = mutableMapOf<String, String?>()
         val types = mutableMapOf<String, String>()
         s.data.forEach { (key, value) ->
