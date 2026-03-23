@@ -37,7 +37,8 @@ fun ScoutScreen(
         if (isResume) {
             val saved = matchStateStore.savedStateFlow.first()
             if (saved != null) {
-                vm.restoreFrom(saved)
+                val effectiveName = saved.scouterName.ifBlank { scouterName }
+                vm.restoreFrom(saved.copy(scouterName = effectiveName))
             } else {
                 vm.initialize(competition, matchId, teamNumber, positionLabel, scouterName)
             }
