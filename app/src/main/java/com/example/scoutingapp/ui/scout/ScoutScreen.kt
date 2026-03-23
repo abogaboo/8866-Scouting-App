@@ -34,6 +34,7 @@ fun ScoutScreen(
     )
 
     LaunchedEffect(competition, matchId, teamNumber, positionLabel, scouterName, isResume) {
+        if (scouterName.isBlank()) return@LaunchedEffect
         if (isResume) {
             val saved = matchStateStore.savedStateFlow.first()
             if (saved != null) {
