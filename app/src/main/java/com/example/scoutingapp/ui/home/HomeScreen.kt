@@ -241,7 +241,7 @@ fun ScoutNextMatchDialog(
 fun PinDialog(onDismiss: () -> Unit, onPinCorrect: () -> Unit) {
     var input by remember { mutableStateOf("") }
     var error by remember { mutableStateOf(false) }
-    val correctPin = "2025"
+    val correctPin = "2026"
 
     AlertDialog(
         onDismissRequest = onDismiss,
