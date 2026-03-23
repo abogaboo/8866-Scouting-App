@@ -239,6 +239,7 @@ fun HoldTimerButton(
                         val tickJob = scope.launch {
                             while (true) {
                                 delay(50)
+                                currentPressMs = System.currentTimeMillis() - pressStart
                             }
                         }
 
@@ -246,6 +247,7 @@ fun HoldTimerButton(
 
                         val heldMs = System.currentTimeMillis() - pressStart
                         tickJob.cancel()
+                        currentPressMs = 0L
                         isPressed = false
                         lastReleaseTime = System.currentTimeMillis()
 
