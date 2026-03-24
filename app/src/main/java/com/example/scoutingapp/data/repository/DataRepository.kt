@@ -2,6 +2,7 @@ package com.example.scoutingapp.data.repository
 
 import android.util.Log
 import com.example.scoutingapp.data.supabase.SupabaseClientProvider
+import com.example.scoutingapp.domain.TableResolver
 import com.example.scoutingapp.ui.data.IDataRepository
 import com.example.scoutingapp.ui.data.MatchGroup
 import com.example.scoutingapp.ui.data.PitScoutEntry
@@ -24,7 +25,7 @@ import kotlinx.serialization.json.intOrNull
 // ── Serializable helpers ──────────────────────────────────────────────────────
 
 @Serializable
-private data class ScoutedId(val id: Int)
+private data class ScoutedMatchNumber(val match_number: Int)
 
 // ── Repository ────────────────────────────────────────────────────────────────
 
@@ -34,14 +35,15 @@ class DataRepository(
 ) : IDataRepository {
 
     private fun qualsTable() = "${competition}_quals"
+    private fun dataTable() = "${competition}_data"
 
-    private fun dataTable(pos: TeamPosition) = when (pos) {
-        TeamPosition.RED1  -> "${competition}_red1_data"
-        TeamPosition.RED2  -> "${competition}_red2_data"
-        TeamPosition.RED3  -> "${competition}_red3_data"
-        TeamPosition.BLUE1 -> "${competition}_blue1_data"
-        TeamPosition.BLUE2 -> "${competition}_blue2_data"
-        TeamPosition.BLUE3 -> "${competition}_blue3_data"
+    private fun positionString(pos: TeamPosition) = when (pos) {
+        TeamPosition.RED1  -> "red1"
+        TeamPosition.RED2  -> "red2"
+        TeamPosition.RED3  -> "red3"
+        TeamPosition.BLUE1 -> "blue1"
+        TeamPosition.BLUE2 -> "blue2"
+        TeamPosition.BLUE3 -> "blue3"
     }
 
     // ── fetchAllMatches ───────────────────────────────────────────────────────
@@ -61,10 +63,12 @@ class DataRepository(
                     async {
                         try {
                             supabase.supabase
-                                .from(dataTable(pos))
-                                .select(columns = Columns.list("id"))
-                                .decodeList<ScoutedId>()
-                                .map { it.id }
+                                .from(dataTable())
+                                .select(columns = Columns.list("match_number")) {
+                                    filter { eq("scouting_position", positionString(pos)) }
+                                }
+                                .decodeList<ScoutedMatchNumber>()
+                                .map { it.match_number }
                                 .toSet()
                         } catch (e: Exception) {
                             Log.w("DataRepository", "Failed scouted IDs for $pos: ${e.message}")
@@ -112,66 +116,40 @@ class DataRepository(
 
     // ── fetchTeamAggregate ────────────────────────────────────────────────────
 
-    /**
-     * Aggregates all scouted data rows for [teamNumber] in this competition.
-     *
-     * Strategy:
-     * 1. Fetch the full quals schedule (already needed by fetchAllMatches so likely cached by Supabase).
-     * 2. For each of the 6 position columns, collect every matchId where that team appears.
-     * 3. For each (matchId, position) pair, fetch the scouted row from the data table if it exists.
-     * 4. Aggregate all rows into TeamAggregate.
-     *
-     * All 6 position lookups are fired in parallel.
-     */
     override suspend fun fetchTeamAggregate(competition: String, teamNumber: Int): TeamAggregate? {
         return try {
             coroutineScope {
-                // Step 1: fetch quals to find which matches this team played and in which position
+                // Step 1: check team is in the schedule
                 val quals = supabase.supabase
                     .from(qualsTable())
                     .select()
                     .decodeList<QualMatch>()
 
-                // Step 2: collect (matchId -> TeamPosition) for this team
-                val matchPositionPairs = mutableListOf<Pair<Int, TeamPosition>>()
-                for (m in quals) {
-                    if (m.red1_team  == teamNumber) matchPositionPairs += m.id to TeamPosition.RED1
-                    if (m.red2_team  == teamNumber) matchPositionPairs += m.id to TeamPosition.RED2
-                    if (m.red3_team  == teamNumber) matchPositionPairs += m.id to TeamPosition.RED3
-                    if (m.blue1_team == teamNumber) matchPositionPairs += m.id to TeamPosition.BLUE1
-                    if (m.blue2_team == teamNumber) matchPositionPairs += m.id to TeamPosition.BLUE2
-                    if (m.blue3_team == teamNumber) matchPositionPairs += m.id to TeamPosition.BLUE3
+                val appearsInSchedule = quals.any { m ->
+                    m.red1_team == teamNumber || m.red2_team == teamNumber ||
+                            m.red3_team == teamNumber || m.blue1_team == teamNumber ||
+                            m.blue2_team == teamNumber || m.blue3_team == teamNumber
                 }
 
-                if (matchPositionPairs.isEmpty()) {
+                if (!appearsInSchedule) {
                     Log.w("DataRepository", "Team $teamNumber not found in quals schedule")
                     return@coroutineScope null
                 }
 
-                // Step 3: fetch each scouted row in parallel, grouped by position table
-                // Group by position to minimize the number of round-trips
-                val grouped = matchPositionPairs.groupBy { it.second }
-                val rowDeferreds = grouped.map { (pos, pairs) ->
-                    async {
-                        val ids = pairs.map { it.first }
-                        try {
-                            supabase.supabase
-                                .from(dataTable(pos))
-                                .select {
-                                    filter { isIn("id", ids) }
-                                }
-                                .decodeList<JsonObject>()
-                        } catch (e: Exception) {
-                            Log.w("DataRepository", "Failed fetching rows for $pos: ${e.message}")
-                            emptyList()
+                // Step 2: fetch all scouted rows for this team in one query
+                val allRows: List<JsonObject> = try {
+                    supabase.supabase
+                        .from(dataTable())
+                        .select {
+                            filter { eq("team_number", teamNumber) }
                         }
-                    }
+                        .decodeList<JsonObject>()
+                } catch (e: Exception) {
+                    Log.w("DataRepository", "Failed fetching rows for team $teamNumber: ${e.message}")
+                    emptyList()
                 }
 
-                val allRows: List<JsonObject> = rowDeferreds.flatMap { it.await() }
-
                 if (allRows.isEmpty()) {
-                    // Team is in the schedule but nothing scouted yet
                     return@coroutineScope TeamAggregate(
                         teamNumber          = teamNumber,
                         matchesScoutedCount = 0,
@@ -195,7 +173,6 @@ class DataRepository(
                     )
                 }
 
-                // Step 4: aggregate
                 aggregate(teamNumber, allRows)
             }
         } catch (e: Exception) {
@@ -203,6 +180,8 @@ class DataRepository(
             null
         }
     }
+
+    // ── fetchAllPitScoutEntries ───────────────────────────────────────────────
 
     override suspend fun fetchAllPitScoutEntries(competition: String, teamNumber: Int): List<PitScoutEntry> {
         Log.d("DataRepository", "fetchPitScoutEntries: competition=$competition, teamNumber=$teamNumber")
@@ -216,24 +195,24 @@ class DataRepository(
                     }
                 }
                 .decodeList<JsonObject>()
-                .also { Log.d("DataRepository", "pit rows returned: ${it.size}")}
+                .also { Log.d("DataRepository", "pit rows returned: ${it.size}") }
                 .map { row ->
                     fun JsonObject.str(key: String) =
                         (this[key] as? JsonPrimitive)?.contentOrNull.orEmpty()
                     PitScoutEntry(
-                        id = (row["id"] as? JsonPrimitive)?.intOrNull ?: 0,
-                        scouterName = row.str("scouter_name"),
-                        competition = row.str("competition"),
-                        teamNumber = row.str("team_number"),
-                        driveTrain = row.str("drive_train"),
+                        id              = (row["id"] as? JsonPrimitive)?.intOrNull ?: 0,
+                        scouterName     = row.str("scouter_name"),
+                        competition     = row.str("competition"),
+                        teamNumber      = row.str("team_number"),
+                        driveTrain      = row.str("drive_train"),
                         driveTrainOther = row.str("drive_train_other"),
-                        shooter = row.str("shooter"),
-                        shooterOther = row.str("shooter_other"),
-                        camera = row.str("camera"),
-                        hopperCapacity = (row["hopper_capacity"] as? JsonPrimitive)?.intOrNull ?: 0,
-                        indexer = row.str("indexer"),
-                        indexerOther = row.str("indexer_other"),
-                        notes = row.str("notes")
+                        shooter         = row.str("shooter"),
+                        shooterOther    = row.str("shooter_other"),
+                        camera          = row.str("camera"),
+                        hopperCapacity  = (row["hopper_capacity"] as? JsonPrimitive)?.intOrNull ?: 0,
+                        indexer         = row.str("indexer"),
+                        indexerOther    = row.str("indexer_other"),
+                        notes           = row.str("notes")
                     )
                 }
         } catch (e: Exception) {
@@ -242,13 +221,11 @@ class DataRepository(
         }
     }
 
-
     // ── Aggregation logic ─────────────────────────────────────────────────────
 
     private fun aggregate(teamNumber: Int, rows: List<JsonObject>): TeamAggregate {
         val n = rows.size
 
-        // Helpers to extract typed values from JsonObject
         fun JsonObject.bool(key: String): Boolean? =
             (this[key] as? JsonPrimitive)?.booleanOrNull
 
@@ -262,22 +239,18 @@ class DataRepository(
         fun JsonObject.str(key: String): String? =
             (this[key] as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content
 
-        // Percentage booleans: count trues / n * 100
         fun pct(key: String) = rows.count { it.bool(key) == true }.toDouble() / n * 100.0
 
-        // Majority vote: true if trueCount >= falseCount (ties go to true)
         fun majority(key: String): Boolean {
             val trues = rows.count { it.bool(key) == true }
             return trues >= (n - trues)
         }
 
-        // Numeric average (skip nulls)
         fun avg(extractor: (JsonObject) -> Double?): Double {
             val vals = rows.mapNotNull { extractor(it) }
             return if (vals.isEmpty()) 0.0 else vals.average()
         }
 
-        // Numeric average that excludes zero values (for action times that weren't recorded)
         fun avgNonZero(extractor: (JsonObject) -> Double?): Double {
             val vals = rows.mapNotNull { extractor(it) }.filter { it > 0.0 }
             return if (vals.isEmpty()) 0.0 else vals.average()
@@ -285,23 +258,17 @@ class DataRepository(
 
         fun round1(d: Double) = (d * 10).toLong() / 10.0
 
-        // Fuel per match: for each row, estimate = allianceFuelScore * fuelPercent / 100
         val fuelPerMatchVals = rows.mapNotNull { row ->
-            val autoF = row.int("alliance_auto_fuel_score")?.toDouble() ?: row.double("alliance_auto_fuel_score") ?: 0.0
+            val autoF   = row.int("alliance_auto_fuel_score")?.toDouble()   ?: row.double("alliance_auto_fuel_score")   ?: 0.0
             val teleopF = row.int("alliance_teleop_fuel_score")?.toDouble() ?: row.double("alliance_teleop_fuel_score") ?: 0.0
             val score: Double? = if (autoF == 0.0 && teleopF == 0.0 && row.int("alliance_auto_fuel_score") == null) null
             else autoF + teleopF
-            val pctVal = row.int("fuel_percent")?.toDouble()
-                ?: row.double("fuel_percent")
-            if (score != null && pctVal != null) score * pctVal / 100.0
-            else null
+            val pctVal = row.int("fuel_percent")?.toDouble() ?: row.double("fuel_percent")
+            if (score != null && pctVal != null) score * pctVal / 100.0 else null
         }
-        val avgFuelPerMatch = if (fuelPerMatchVals.isEmpty()) 0.0
-        else fuelPerMatchVals.average()
+        val avgFuelPerMatch = if (fuelPerMatchVals.isEmpty()) 0.0 else fuelPerMatchVals.average()
 
-        val notes = rows.mapNotNull { row ->
-            row.str("notes")?.takeIf { it.isNotBlank() }
-        }
+        val notes = rows.mapNotNull { row -> row.str("notes")?.takeIf { it.isNotBlank() } }
 
         return TeamAggregate(
             teamNumber          = teamNumber,

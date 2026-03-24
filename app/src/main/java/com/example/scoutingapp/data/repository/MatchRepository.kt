@@ -26,154 +26,121 @@ data class QualMatch(
     val blue3_scouter: String? = null
 )
 
-@Serializable
-data class ScoutedCheck(
-    val id: Int
-)
-
 data class NextMatchInfo(
     val matchId: Int,
     val teamNumber: Int,
     val scouterName: String
 )
 
+@Serializable
+data class ScoutedCheck(
+    val match_number: Int
+)
+
 class MatchRepository(
     private val supabase: SupabaseClientProvider = SupabaseClientProvider,
     private val tables: TableResolver = TableResolver
 ) {
-    /**
-     * Find the next unscouted match for the given position.
-     * Fetches all scouted IDs in a single query, then filters in-memory.
-     */
     suspend fun findNextMatch(
         competition: Competition,
         position: ScoutPosition
     ): Result<NextMatchInfo> {
         return try {
-            val qualsTable = tables.quals(competition)
-            val dataTable  = tables.data(competition, position)
-
             val allMatches = supabase.supabase
-                .from(qualsTable)
+                .from(tables.quals(competition))
                 .select()
                 .decodeList<QualMatch>()
                 .sortedBy { it.id }
 
-            val scoutedIds = fetchScoutedIds(dataTable)
+            val scoutedIds = fetchScoutedIds(competition, position)
 
             val next = allMatches.firstOrNull { it.id !in scoutedIds }
                 ?: return Result.failure(Exception("All matches have been scouted for this position"))
 
-            Result.success(
-                NextMatchInfo(
-                    matchId     = next.id,
-                    teamNumber  = getTeamNumber(next, position),
-                    scouterName = getScouterName(next, position)
-                )
-            )
+            Result.success(NextMatchInfo(
+                matchId     = next.id,
+                teamNumber  = getTeamNumber(next, position),
+                scouterName = getScouterName(next, position)
+            ))
         } catch (e: Exception) {
             Result.failure(e)
         }
     }
 
-    /**
-     * NEW: Starting from [currentMatchId], find the next unscouted match in
-     * [direction] (+1 forward, -1 backward), skipping already-scouted matches.
-     */
     suspend fun findNextUnscoutedFrom(
         competition: Competition,
         position: ScoutPosition,
         currentMatchId: Int,
         direction: Int
     ): Result<NextMatchInfo> {
-        require(direction == 1 || direction == -1) { "direction must be +1 or -1" }
-
+        require(direction == 1 || direction == -1)
         return try {
-            val qualsTable = tables.quals(competition)
-            val dataTable  = tables.data(competition, position)
-
             val allMatches = supabase.supabase
-                .from(qualsTable)
+                .from(tables.quals(competition))
                 .select()
                 .decodeList<QualMatch>()
                 .sortedBy { it.id }
 
-            val scoutedIds = fetchScoutedIds(dataTable)
+            val scoutedIds = fetchScoutedIds(competition, position)
 
-            val candidates = if (direction > 0) {
+            val candidates = if (direction > 0)
                 allMatches.filter { it.id > currentMatchId && it.id !in scoutedIds }
-            } else {
+            else
                 allMatches.filter { it.id < currentMatchId && it.id !in scoutedIds }.reversed()
-            }
 
             val next = candidates.firstOrNull()
-                ?: return Result.failure(
-                    Exception(
-                        if (direction > 0) "No more unscouted matches after Qual $currentMatchId"
-                        else               "No unscouted matches before Qual $currentMatchId"
-                    )
-                )
+                ?: return Result.failure(Exception(
+                    if (direction > 0) "No more unscouted matches after Qual $currentMatchId"
+                    else "No unscouted matches before Qual $currentMatchId"
+                ))
 
-            Result.success(
-                NextMatchInfo(
-                    matchId     = next.id,
-                    teamNumber  = getTeamNumber(next, position),
-                    scouterName = getScouterName(next, position)
-                )
-            )
+            Result.success(NextMatchInfo(
+                matchId     = next.id,
+                teamNumber  = getTeamNumber(next, position),
+                scouterName = getScouterName(next, position)
+            ))
         } catch (e: Exception) {
             Result.failure(e)
         }
     }
 
-    /**
-     * Fetch all match IDs that have been scouted in a given data table.
-     * Returns an empty set if the table is empty or an error occurs.
-     */
-    private suspend fun fetchScoutedIds(dataTable: String): Set<Int> {
+    private suspend fun fetchScoutedIds(
+        competition: Competition,
+        position: ScoutPosition
+    ): Set<Int> {
         return try {
-            val result = supabase.supabase
-                .from(dataTable)
-                .select(columns = Columns.list("id"))
+            val posStr = TableResolver.positionString(position)
+            supabase.supabase
+                .from(tables.data(competition))
+                .select(columns = Columns.list("match_number")) {
+                    filter { eq("scouting_position", posStr) }
+                }
                 .decodeList<ScoutedCheck>()
-                .map { it.id }
+                .map { it.match_number }
                 .toSet()
-            Log.d("MatchRepository", "fetchScoutedIds($dataTable) = $result")
-            result
         } catch (e: Exception) {
-            Log.e("MatchRepository", "fetchScoutedIds($dataTable) failed: ${e.message}")
+            Log.e("MatchRepository", "fetchScoutedIds failed: ${e.message}")
             emptySet()
         }
     }
 
-    /**
-     * Check if a specific match has been scouted for a position.
-     */
     suspend fun isMatchScouted(
         competition: Competition,
         position: ScoutPosition,
         matchId: Int
     ): Boolean = try {
-        val dataTable = tables.data(competition, position)
-        fetchScoutedIds(dataTable).contains(matchId)
+        fetchScoutedIds(competition, position).contains(matchId)
     } catch (e: Exception) {
         false
     }
 
-    /**
-     * Get match details for manual scouting.
-     */
     suspend fun getMatchDetails(
         competition: Competition,
         matchId: Int
     ): Result<QualMatch> = try {
-        val qualsTable = tables.quals(competition)
-
         val match = supabase.supabase
-            .from(qualsTable)
-            .select {
-                filter { eq("id", matchId) }
-            }
+            .from(tables.quals(competition))
+            .select { filter { eq("id", matchId) } }
             .decodeSingleOrNull<QualMatch>()
 
         if (match != null) Result.success(match)

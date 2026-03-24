@@ -61,7 +61,8 @@ data class ScoutUiState(
 
 @Serializable
 data class ScoutDataPayload(
-    val id: Int,
+    @SerialName("match_number") val matchNumber: Int,
+    @SerialName("scouting_position") val scoutingPosition: String,
     val preload: Boolean,
     @SerialName("on_field") val onField: Boolean,
     @SerialName("won_auto") val wonAuto: Boolean,
@@ -407,32 +408,33 @@ class ScoutViewModel(
                 calculateAverages()
 
                 val d = uiState.data
+                val positionStr = TableResolver.positionString(scoutPosition)
                 val payload = ScoutDataPayload(
-                    id = d["id"] as Int,
-                    preload = d["preload"] as? Boolean ?: false,
-                    onField = d["on_field"] as? Boolean ?: true,
-                    wonAuto = d["won_auto"] as? Boolean ?: false,
-                    bump = d["bump"] as? Boolean ?: false,
-                    trench = d["trench"] as? Boolean ?: false,
-                    groundIntake = d["ground_intake"] as? Boolean ?: false,
-                    station = d["station"] as? Boolean ?: false,
-                    driverSkill = d["driver_skill"] as? Int ?: 3,
-                    aclimbLevel = d["aclimb_level"] as? Int ?: 0,
-                    eclimbLevel = d["eclimb_level"] as? Int ?: 0,
-                    fuelPercent = d["fuel_percent"] as? Int ?: 0,
-                    allianceAutoFuelScore = (d["alliance_auto_fuel_score"] as? String)?.toIntOrNull() ?: 0,
-                    allianceTeleopFuelScore = (d["alliance_teleop_fuel_score"] as? String)?.toIntOrNull() ?: 0,
-                    wonMatch = d["won_match"] as Boolean,
-                    notes = d["notes"] as? String ?: "",
-                    avgIntake = (d["avg_intake"] as? Double) ?: 0.0,
-                    avgShoot = (d["avg_shoot"] as? Double) ?: 0.0,
-                    avgDefend = (d["avg_defend"] as? Double) ?: 0.0,
-                    scouterName = uiState.scouterName
+                    matchNumber              = uiState.matchId,
+                    scoutingPosition         = positionStr,
+                    preload                  = d["preload"] as? Boolean ?: false,
+                    onField                  = d["on_field"] as? Boolean ?: true,
+                    wonAuto                  = d["won_auto"] as? Boolean ?: false,
+                    bump                     = d["bump"] as? Boolean ?: false,
+                    trench                   = d["trench"] as? Boolean ?: false,
+                    groundIntake             = d["ground_intake"] as? Boolean ?: false,
+                    station                  = d["station"] as? Boolean ?: false,
+                    driverSkill              = d["driver_skill"] as? Int ?: 3,
+                    aclimbLevel              = d["aclimb_level"] as? Int ?: 0,
+                    eclimbLevel              = d["eclimb_level"] as? Int ?: 0,
+                    fuelPercent              = d["fuel_percent"] as? Int ?: 0,
+                    allianceAutoFuelScore    = (d["alliance_auto_fuel_score"] as? String)?.toIntOrNull() ?: 0,
+                    allianceTeleopFuelScore  = (d["alliance_teleop_fuel_score"] as? String)?.toIntOrNull() ?: 0,
+                    wonMatch                 = d["won_match"] as Boolean,
+                    notes                    = d["notes"] as? String ?: "",
+                    avgIntake                = (d["avg_intake"] as? Double) ?: 0.0,
+                    avgShoot                 = (d["avg_shoot"] as? Double) ?: 0.0,
+                    avgDefend                = (d["avg_defend"] as? Double) ?: 0.0,
+                    scouterName              = uiState.scouterName
                 )
 
-                val scoutPosition = parsePositionLabel(uiState.positionLabel)
                 val competition = Competition(uiState.competition, "")
-                val tableName = TableResolver.data(competition, scoutPosition)
+                val tableName = TableResolver.data(competition)
                 supabase.from(tableName).insert(payload)
 
                 timerJob?.cancel()
