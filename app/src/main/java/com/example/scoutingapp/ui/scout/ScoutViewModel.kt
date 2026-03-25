@@ -81,7 +81,6 @@ data class ScoutDataPayload(
     @SerialName("avg_intake") val avgIntake: Double,
     @SerialName("avg_shoot") val avgShoot: Double,
     @SerialName("avg_defend") val avgDefend: Double,
-    @SerialName("scouter_name") val scouterName: String
 )
 
 class ScoutViewModel(
@@ -145,7 +144,6 @@ class ScoutViewModel(
                 "end_intake" to 0, "end_shoot" to 0, "end_defend" to 0
             ),
             data = mutableMapOf(
-                "id" to matchId,
                 "team_number" to teamNumber,
                 "preload" to false,
                 "on_field" to true,
@@ -408,6 +406,7 @@ class ScoutViewModel(
                 calculateAverages()
 
                 val d = uiState.data
+                val scoutPosition = parsePositionLabel(uiState.positionLabel)
                 val positionStr = TableResolver.positionString(scoutPosition)
                 val payload = ScoutDataPayload(
                     matchNumber              = uiState.matchId,
@@ -430,7 +429,6 @@ class ScoutViewModel(
                     avgIntake                = (d["avg_intake"] as? Double) ?: 0.0,
                     avgShoot                 = (d["avg_shoot"] as? Double) ?: 0.0,
                     avgDefend                = (d["avg_defend"] as? Double) ?: 0.0,
-                    scouterName              = uiState.scouterName
                 )
 
                 val competition = Competition(uiState.competition, "")
