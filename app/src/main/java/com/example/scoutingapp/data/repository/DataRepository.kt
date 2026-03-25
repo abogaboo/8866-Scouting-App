@@ -224,72 +224,74 @@ class DataRepository(
     // ── Aggregation logic ─────────────────────────────────────────────────────
 
     private fun aggregate(teamNumber: Int, rows: List<JsonObject>): TeamAggregate {
-        val n = rows.size
+        val n = rows.size // includes off-field entries for matchesScoutedCount
 
         fun JsonObject.bool(key: String): Boolean? =
             (this[key] as? JsonPrimitive)?.booleanOrNull
-
         fun JsonObject.int(key: String): Int? =
             (this[key] as? JsonPrimitive)?.intOrNull
-
         fun JsonObject.double(key: String): Double? =
             (this[key] as? JsonPrimitive)?.doubleOrNull
                 ?: (this[key] as? JsonPrimitive)?.intOrNull?.toDouble()
-
         fun JsonObject.str(key: String): String? =
             (this[key] as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content
 
-        fun pct(key: String) = rows.count { it.bool(key) == true }.toDouble() / n * 100.0
+// most stats use only on-field rows
+        val onField = rows.filter { it.bool("on_field") == true }
+        val nOnField = onField.size
+
+        fun pct(key: String) = if (nOnField == 0) 0.0
+        else onField.count { it.bool(key) == true }.toDouble() / nOnField * 100.0
 
         fun majority(key: String): Boolean {
-            val trues = rows.count { it.bool(key) == true }
-            return trues >= (n - trues)
+            val trues = onField.count { it.bool(key) == true }
+            return trues >= (nOnField - trues)
         }
 
         fun avg(extractor: (JsonObject) -> Double?): Double {
-            val vals = rows.mapNotNull { extractor(it) }
+            val vals = onField.mapNotNull { extractor(it) }
             return if (vals.isEmpty()) 0.0 else vals.average()
         }
 
         fun avgNonZero(extractor: (JsonObject) -> Double?): Double {
-            val vals = rows.mapNotNull { extractor(it) }.filter { it > 0.0 }
+            val vals = onField.mapNotNull { extractor(it) }.filter { it > 0.0 }
             return if (vals.isEmpty()) 0.0 else vals.average()
         }
 
         fun round1(d: Double) = (d * 10).toLong() / 10.0
 
-        val fuelPerMatchVals = rows.mapNotNull { row ->
-            val autoF   = row.int("alliance_auto_fuel_score")?.toDouble()   ?: row.double("alliance_auto_fuel_score")   ?: 0.0
+        val fuelPerMatchVals = onField.mapNotNull { row ->
+            val autoF = row.int("alliance_auto_fuel_score")?.toDouble() ?: row.double("alliance_auto_fuel_score") ?: 0.0
             val teleopF = row.int("alliance_teleop_fuel_score")?.toDouble() ?: row.double("alliance_teleop_fuel_score") ?: 0.0
             val score: Double? = if (autoF == 0.0 && teleopF == 0.0 && row.int("alliance_auto_fuel_score") == null) null
             else autoF + teleopF
             val pctVal = row.int("fuel_percent")?.toDouble() ?: row.double("fuel_percent")
             if (score != null && pctVal != null) score * pctVal / 100.0 else null
         }
-        val avgFuelPerMatch = if (fuelPerMatchVals.isEmpty()) 0.0 else fuelPerMatchVals.average()
 
-        val notes = rows.mapNotNull { row -> row.str("notes")?.takeIf { it.isNotBlank() } }
+// notes are kept from all rows regardless of if a team is off field or not
+        val notes = rows.mapNotNull { it.str("notes")?.takeIf { s -> s.isNotBlank() } }
 
         return TeamAggregate(
-            teamNumber          = teamNumber,
+            teamNumber = teamNumber,
             matchesScoutedCount = n,
-            preloadPct          = run { val r = rows.filter { it.bool("on_field") == true }; if (r.isEmpty()) 0.0 else round1(r.count { it.bool("preload") == true }.toDouble() / r.size * 100.0) },
-            onFieldPct          = round1(pct("on_field")),
-            wonAutoPct          = round1(pct("won_auto")),
-            wonMatchPct         = round1(pct("won_match")),
-            bump                = majority("bump"),
-            trench              = majority("trench"),
-            groundIntake        = majority("ground_intake"),
-            station             = majority("station"),
-            avgIntake           = round1(avgNonZero { it.double("avg_intake") }),
-            avgShoot            = round1(avgNonZero { it.double("avg_shoot") }),
-            avgDefend           = round1(avgNonZero { it.double("avg_defend") }),
-            avgFuelPercent      = round1(avg { it.double("fuel_percent") }),
-            avgDriverSkill      = round1(avg { it.double("driver_skill") }),
-            avgAclimb           = round1(avg { it.double("aclimb_level") }),
-            avgEclimb           = round1(avg { it.double("eclimb_level") }),
-            avgFuelPerMatch     = round1(avgFuelPerMatch),
-            notes               = notes
+            preloadPct = if (nOnField == 0) 0.0 else round1(onField.count { it.bool("preload") == true }.toDouble() / nOnField * 100.0),
+            onFieldPct = if (n == 0) 0.0 else round1(nOnField.toDouble() / n * 100.0),
+            wonAutoPct = round1(pct("won_auto")),
+            wonMatchPct = round1(pct("won_match")),
+            bump = majority("bump"),
+            trench = majority("trench"),
+            groundIntake = majority("ground_intake"),
+            station = majority("station"),
+            avgIntake = round1(avgNonZero { it.double("avg_intake") }),
+            avgShoot = round1(avgNonZero { it.double("avg_shoot") }),
+            avgDefend = round1(avgNonZero { it.double("avg_defend") }),
+            avgFuelPercent = round1(avg { it.double("fuel_percent") }),
+            avgDriverSkill = round1(avg { it.double("driver_skill") }),
+            avgAclimb = round1(avg { it.double("aclimb_level") }),
+            avgEclimb = round1(avg { it.double("eclimb_level") }),
+            avgFuelPerMatch = round1(if (fuelPerMatchVals.isEmpty()) 0.0 else fuelPerMatchVals.average()),
+            notes = notes
         )
     }
 }
