@@ -61,7 +61,10 @@ fun ResumeMatchDialog(
                         ResumeInfoRow("Match", "Qual ${saved.matchId}")
                         ResumeInfoRow("Team", saved.teamNumber.toString())
                         ResumeInfoRow("Position", saved.positionLabel)
-                        ResumeInfoRow("Scouter", saved.scouterName.ifBlank { "—" })
+                        val displayName = saved.scouterName.replace('_', ' ')
+                            .split(' ')
+                            .joinToString(" ") { it.replaceFirstChar { c -> c.uppercase() } }
+                        ResumeInfoRow("Scouter", displayName.ifBlank { "—" })
                         if (saved.clockWasRunning) {
                             val remaining = maxOf(0, 160 - saved.elapsedSec)
                             ResumeInfoRow(
@@ -195,9 +198,12 @@ fun ScoutNextMatchDialog(
                                 )
                             }
                             Column(horizontalAlignment = Alignment.End) {
+                                val displayName = info.scouterName.replace('_', ' ')
+                                    .split(' ')
+                                    .joinToString(" ") { it.replaceFirstChar { c -> c.uppercase() } }
                                 Text("Scouter", color = TEXT_DIM, fontSize = 11.sp, letterSpacing = 1.sp)
                                 Text(
-                                    info.scouterName.ifBlank { "—" },
+                                    displayName.ifBlank { "—" },
                                     color = TEXT,
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = 16.sp,
