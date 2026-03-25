@@ -130,7 +130,9 @@ fun AppNavGraph(startDestination: String = AppRoutes.HOME) {
                 scouterName = scouterName,
                 isResume = isResume,
                 matchStateStore = matchStateStore,
-                onFinish = { navController.popBackStack() }
+                onFinish = {
+                    navController.popBackStack(AppRoutes.HOME, inclusive = false) // always go back to home screen
+                }
             )
         }
 
