@@ -5,9 +5,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.filled.KeyboardArrowRight
+
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -154,7 +155,7 @@ fun ScoutNextMatchDialog(
                         ) {
                             IconButton(onClick = onDecrement, enabled = !shifting) {
                                 Icon(
-                                    Icons.Default.KeyboardArrowLeft,
+                                    Icons.AutoMirrored.Filled.KeyboardArrowLeft,
                                     contentDescription = "Previous match",
                                     tint = if (shifting) TEXT_DIM else ACCENT,
                                     modifier = Modifier.size(36.dp)
@@ -176,7 +177,7 @@ fun ScoutNextMatchDialog(
 
                             IconButton(onClick = onIncrement, enabled = !shifting) {
                                 Icon(
-                                    Icons.Default.KeyboardArrowRight,
+                                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
                                     contentDescription = "Next match",
                                     tint = if (shifting) TEXT_DIM else ACCENT,
                                     modifier = Modifier.size(36.dp)
