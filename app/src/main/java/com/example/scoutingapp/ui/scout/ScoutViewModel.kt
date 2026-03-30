@@ -107,6 +107,8 @@ class ScoutViewModel(
 
 // ── Init (fresh start) ────────────────────────────────────────────────────
 
+    private var initialized = false
+
     fun initialize(
         competition: String,
         matchId: Int,
@@ -114,6 +116,9 @@ class ScoutViewModel(
         positionLabel: String,
         scouterName: String
     ) {
+        if (initialized) return
+        if (scouterName.isBlank()) return  // don't mark initialized, let it retry
+        initialized = true
         Log.d("ScoutVM", "uiState.scouterName after initialize=${uiState.scouterName}")
         timerJob?.cancel()
         periodicSaveJob?.cancel()
@@ -433,6 +438,8 @@ class ScoutViewModel(
 
                 val competition = Competition(uiState.competition, "")
                 val tableName = TableResolver.data(competition)
+                Log.d("ScoutVM", "Submitting payload: $payload")
+                Log.d("ScoutVM", "Table: $tableName")
                 supabase.from(tableName).insert(payload)
 
                 timerJob?.cancel()
