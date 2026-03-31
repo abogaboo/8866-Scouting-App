@@ -11,7 +11,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,17 +29,18 @@ import androidx.compose.ui.unit.sp
 import com.example.scoutingapp.R
 
 @Composable
-fun ShiftStage(
-    shiftNumber: Int,
-    isActive: Boolean,
+fun MainScoutingStage(
     teamNumber: Int,
     matchId: Int,
     positionLabel: String,
+    stageLabel: String,
     clockText: String,
     scouterName: String,
-    onTimeUpdate: (action: String, additionalMs: Long) -> Unit
+    remainingSec: Int,
+    showProceedButton: Boolean,
+    onTimeUpdate: (action: String, additionalMs: Long) -> Unit,
+    onProceedToSummary: () -> Unit
 ) {
-    val prefix = "s${shiftNumber}"
     val isRed = positionLabel.startsWith("Red", ignoreCase = true)
     val allianceColor = if (isRed) Color(0xFFDC143C) else Color(0xFF1E90FF)
 
@@ -92,10 +96,7 @@ fun ShiftStage(
                 }
             }
 
-            Surface(
-                color = allianceColor,
-                shape = RoundedCornerShape(8.dp)
-            ) {
+            Surface(color = allianceColor, shape = RoundedCornerShape(8.dp)) {
                 Text(
                     text = positionLabel,
                     color = Color.White,
@@ -104,18 +105,9 @@ fun ShiftStage(
                 )
             }
 
-            Surface(
-                color = Color(0xFFEBB302),
-                shape = RoundedCornerShape(8.dp)
-            ) {
+            Surface(color = Color(0xFFEBB302), shape = RoundedCornerShape(8.dp)) {
                 Text(
-                    text = "Quals $matchId - ${
-                        when {
-                            shiftNumber == 0 -> "Transition"
-                            isActive -> "Active"
-                            else -> "Inactive"
-                        }
-                    } Shift",
+                    text = "Quals $matchId - $stageLabel",
                     color = Color.Black,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
@@ -128,6 +120,21 @@ fun ShiftStage(
                 fontSize = 32.sp,
                 fontWeight = FontWeight.Bold
             )
+
+            if (showProceedButton && remainingSec == 0) {
+                Button(
+                    onClick = onProceedToSummary,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4CAF50)),
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text(
+                        text = "Proceed to Summary →",
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp
+                    )
+                }
+            }
         }
 
         Spacer(Modifier.height(24.dp))
@@ -153,26 +160,26 @@ fun ShiftStage(
         // Action buttons
         Row(
             horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.wrapContentWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
             HoldTimerButton(
                 label = "Intake",
                 backgroundColor = Color(0xFFEBB302),
                 textColor = Color.Black,
-                onTimeUpdate = { onTimeUpdate("${prefix}_intake", it) }
+                onTimeUpdate = { onTimeUpdate("intake", it) }
             )
             HoldTimerButton(
                 label = "Shoot",
                 backgroundColor = Color(0xFFEBB302),
                 textColor = Color.Black,
-                onTimeUpdate = { onTimeUpdate("${prefix}_shoot", it) }
+                onTimeUpdate = { onTimeUpdate("shoot", it) }
             )
             HoldTimerButton(
                 label = "Defend",
                 backgroundColor = Color(0xFF6B6B6B),
                 textColor = Color.White,
-                onTimeUpdate = { onTimeUpdate("${prefix}_defend", it) }
+                onTimeUpdate = { onTimeUpdate("defend", it) }
             )
         }
 
