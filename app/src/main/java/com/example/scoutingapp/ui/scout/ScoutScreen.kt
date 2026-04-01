@@ -6,6 +6,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.scoutingapp.data.scout.MatchStateStore
 import com.example.scoutingapp.data.supabase.SupabaseClientProvider
@@ -73,153 +74,100 @@ fun ScoutScreen(
             )
         }
 
+        is ScoutStage.Auto -> {
+            // Auto gets its own composition — it is always followed by
+            // AutoWinnerScreen, not directly by Transition.
+            MainScoutingStage(
+                teamNumber         = state.teamNumber,
+                matchId            = state.matchId,
+                positionLabel      = state.positionLabel,
+                stageLabel         = "Auto",
+                clockText          = vm.formatClock(),
+                scouterName        = state.scouterName,
+                remainingSec       = state.remainingSec,
+                showProceedButton  = false,
+                onTimeUpdate       = { action, ms -> vm.addTime(action, ms) },
+                onProceedToSummary = {}
+            )
+        }
+
         is ScoutStage.AutoWinnerScreen -> {
             Log.e("ScoutScreen", "moved to auto winner screen")
             AutoWinnerScreen(
-                clockText    = vm.formatClock(),
-                teamNumber   = state.teamNumber,
+                clockText     = vm.formatClock(),
+                teamNumber    = state.teamNumber,
                 positionLabel = state.positionLabel,
-                onPickWinner = { winner -> vm.setAutoWinner(winner) }
+                onPickWinner  = { winner -> vm.setAutoWinner(winner) }
             )
         }
 
-        is ScoutStage.Auto -> {
-            MainScoutingStage(
-                teamNumber          = state.teamNumber,
-                matchId             = state.matchId,
-                positionLabel       = state.positionLabel,
-                stageLabel          = "Auto",
-                clockText           = vm.formatClock(),
-                scouterName         = state.scouterName,
-                remainingSec        = state.remainingSec,
-                showProceedButton   = false,
-                onTimeUpdate        = { action, ms -> vm.addTime(action, ms) },
-                onProceedToSummary  = {}
-            )
-        }
-
-        is ScoutStage.Transition -> {
-            MainScoutingStage(
-                teamNumber          = state.teamNumber,
-                matchId             = state.matchId,
-                positionLabel       = state.positionLabel,
-                stageLabel          = "Transition",
-                clockText           = vm.formatClock(),
-                scouterName         = state.scouterName,
-                remainingSec        = state.remainingSec,
-                showProceedButton   = false,
-                onTimeUpdate = { action, ms -> vm.addTime(action, ms) },
-                onProceedToSummary  = {}
-            )
-        }
-
-        is ScoutStage.Shift1 -> {
-            MainScoutingStage(
-                teamNumber          = state.teamNumber,
-                matchId             = state.matchId,
-                positionLabel       = state.positionLabel,
-                stageLabel          = if (state.activeShifts.contains(1)) "Active Shift" else "Inactive Shift",
-                clockText           = vm.formatClock(),
-                scouterName         = state.scouterName,
-                remainingSec        = state.remainingSec,
-                showProceedButton   = false,
-                onTimeUpdate        = { action, ms -> vm.addTime(action, ms) },
-                onProceedToSummary  = {}
-            )
-        }
-
-        is ScoutStage.Shift2 -> {
-            MainScoutingStage(
-                teamNumber          = state.teamNumber,
-                matchId             = state.matchId,
-                positionLabel       = state.positionLabel,
-                stageLabel          = if (state.activeShifts.contains(2)) "Active Shift" else "Inactive Shift",
-                clockText           = vm.formatClock(),
-                scouterName         = state.scouterName,
-                remainingSec        = state.remainingSec,
-                showProceedButton   = false,
-                onTimeUpdate        = { action, ms -> vm.addTime(action, ms) },
-                onProceedToSummary  = {}
-            )
-        }
-
-        is ScoutStage.Shift3 -> {
-            MainScoutingStage(
-                teamNumber          = state.teamNumber,
-                matchId             = state.matchId,
-                positionLabel       = state.positionLabel,
-                stageLabel          = if (state.activeShifts.contains(3)) "Active Shift" else "Inactive Shift",
-                clockText           = vm.formatClock(),
-                scouterName         = state.scouterName,
-                remainingSec        = state.remainingSec,
-                showProceedButton   = false,
-                onTimeUpdate        = { action, ms -> vm.addTime(action, ms) },
-                onProceedToSummary  = {}
-            )
-        }
-
-        is ScoutStage.Shift4 -> {
-            MainScoutingStage(
-                teamNumber          = state.teamNumber,
-                matchId             = state.matchId,
-                positionLabel       = state.positionLabel,
-                stageLabel          = if (state.activeShifts.contains(4)) "Active Shift" else "Inactive Shift",
-                clockText           = vm.formatClock(),
-                scouterName         = state.scouterName,
-                remainingSec        = state.remainingSec,
-                showProceedButton   = false,
-                onTimeUpdate        = { action, ms -> vm.addTime(action, ms) },
-                onProceedToSummary  = {}
-            )
-        }
-
+        // Transition → Shift1 → Shift2 → Shift3 → Shift4 → Endgame all share
+        // the same composition node via key("main_scouting_stage"), so Compose
+        // never tears down MainScoutingStage between these stages and
+        // HoldTimerButton pointer input is never interrupted mid-press.
+        is ScoutStage.Transition,
+        is ScoutStage.Shift1,
+        is ScoutStage.Shift2,
+        is ScoutStage.Shift3,
+        is ScoutStage.Shift4,
         is ScoutStage.Endgame -> {
-            MainScoutingStage(
-                teamNumber          = state.teamNumber,
-                matchId             = state.matchId,
-                positionLabel       = state.positionLabel,
-                stageLabel          = "Endgame",
-                clockText           = vm.formatClock(),
-                scouterName         = state.scouterName,
-                remainingSec        = state.remainingSec,
-                showProceedButton   = true,
-                onTimeUpdate        = { action, ms -> vm.addTime(action, ms) },
-                onProceedToSummary  = { vm.setStage(ScoutStage.Summary) }
-            )
+            key("main_scouting_stage") {
+                val stageLabel = when (state.stage) {
+                    is ScoutStage.Transition -> "Transition"
+                    is ScoutStage.Shift1     -> if (state.activeShifts.contains(1)) "Active Shift" else "Inactive Shift"
+                    is ScoutStage.Shift2     -> if (state.activeShifts.contains(2)) "Active Shift" else "Inactive Shift"
+                    is ScoutStage.Shift3     -> if (state.activeShifts.contains(3)) "Active Shift" else "Inactive Shift"
+                    is ScoutStage.Shift4     -> if (state.activeShifts.contains(4)) "Active Shift" else "Inactive Shift"
+                    is ScoutStage.Endgame    -> "Endgame"
+                    else                     -> ""
+                }
+                MainScoutingStage(
+                    teamNumber         = state.teamNumber,
+                    matchId            = state.matchId,
+                    positionLabel      = state.positionLabel,
+                    stageLabel         = stageLabel,
+                    clockText          = vm.formatClock(),
+                    scouterName        = state.scouterName,
+                    remainingSec       = state.remainingSec,
+                    showProceedButton  = state.stage is ScoutStage.Endgame,
+                    onTimeUpdate       = { action, ms -> vm.addTime(action, ms) },
+                    onProceedToSummary = { vm.setStage(ScoutStage.Summary) }
+                )
+            }
         }
 
         is ScoutStage.Summary -> {
             SummaryStage(
-                teamNumber                     = state.teamNumber,
-                matchId                        = state.matchId,
-                positionLabel                  = state.positionLabel,
-                bump                           = (state.data["bump"] as? Boolean) ?: false,
-                trench                         = (state.data["trench"] as? Boolean) ?: false,
-                groundIntake                   = (state.data["ground_intake"] as? Boolean) ?: false,
-                station                        = (state.data["station"] as? Boolean) ?: false,
-                driverSkill                    = (state.data["driver_skill"] as? Int) ?: 3,
-                aclimbLevel                    = (state.data["aclimb_level"] as? Int) ?: 0,
-                eclimbLevel                    = (state.data["eclimb_level"] as? Int) ?: 0,
-                fuelPercent                    = (state.data["fuel_percent"] as? Int) ?: 0,
-                allianceAutoFuelScore          = (state.data["alliance_auto_fuel_score"] as? String) ?: "",
-                allianceTeleopFuelScore        = (state.data["alliance_teleop_fuel_score"] as? String) ?: "",
-                wonMatch                       = state.data["won_match"] as? Boolean,
-                notes                          = (state.data["notes"] as? String) ?: "",
-                isSubmitting                   = state.isSubmitting,
-                canSubmit                      = state.canSubmit,
-                onBumpChange                   = { vm.updateField("bump", it) },
-                onTrenchChange                 = { vm.updateField("trench", it) },
-                onGroundIntakeChange           = { vm.updateField("ground_intake", it) },
-                onStationChange                = { vm.updateField("station", it) },
-                onDriverSkillChange            = { vm.updateField("driver_skill", it) },
-                onAclimbLevelChange            = { vm.updateField("aclimb_level", it) },
-                onEclimbLevelChange            = { vm.updateField("eclimb_level", it) },
-                onFuelPercentChange            = { vm.updateField("fuel_percent", it) },
-                onAllianceAutoFuelScoreChange  = { vm.updateField("alliance_auto_fuel_score", it) },
+                teamNumber                      = state.teamNumber,
+                matchId                         = state.matchId,
+                positionLabel                   = state.positionLabel,
+                bump                            = (state.data["bump"] as? Boolean) ?: false,
+                trench                          = (state.data["trench"] as? Boolean) ?: false,
+                groundIntake                    = (state.data["ground_intake"] as? Boolean) ?: false,
+                station                         = (state.data["station"] as? Boolean) ?: false,
+                driverSkill                     = (state.data["driver_skill"] as? Int) ?: 3,
+                aclimbLevel                     = (state.data["aclimb_level"] as? Int) ?: 0,
+                eclimbLevel                     = (state.data["eclimb_level"] as? Int) ?: 0,
+                fuelPercent                     = (state.data["fuel_percent"] as? Int) ?: 0,
+                allianceAutoFuelScore           = (state.data["alliance_auto_fuel_score"] as? String) ?: "",
+                allianceTeleopFuelScore         = (state.data["alliance_teleop_fuel_score"] as? String) ?: "",
+                wonMatch                        = state.data["won_match"] as? Boolean,
+                notes                           = (state.data["notes"] as? String) ?: "",
+                isSubmitting                    = state.isSubmitting,
+                canSubmit                       = state.canSubmit,
+                onBumpChange                    = { vm.updateField("bump", it) },
+                onTrenchChange                  = { vm.updateField("trench", it) },
+                onGroundIntakeChange            = { vm.updateField("ground_intake", it) },
+                onStationChange                 = { vm.updateField("station", it) },
+                onDriverSkillChange             = { vm.updateField("driver_skill", it) },
+                onAclimbLevelChange             = { vm.updateField("aclimb_level", it) },
+                onEclimbLevelChange             = { vm.updateField("eclimb_level", it) },
+                onFuelPercentChange             = { vm.updateField("fuel_percent", it) },
+                onAllianceAutoFuelScoreChange   = { vm.updateField("alliance_auto_fuel_score", it) },
                 onAllianceTeleopFuelScoreChange = { vm.updateField("alliance_teleop_fuel_score", it) },
-                onWonMatchChange               = { vm.updateField("won_match", it) },
-                onNotesChange                  = { vm.updateField("notes", it) },
-                onSubmit                       = { vm.submitData(onSuccess = onFinish) }
+                onWonMatchChange                = { vm.updateField("won_match", it) },
+                onNotesChange                   = { vm.updateField("notes", it) },
+                onSubmit                        = { vm.submitData(onSuccess = onFinish) }
             )
         }
     }
