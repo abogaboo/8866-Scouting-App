@@ -108,7 +108,7 @@ fun ScoutScreen(
                 scouterName         = state.scouterName,
                 remainingSec        = state.remainingSec,
                 showProceedButton   = false,
-                onTimeUpdate        = { _, _ -> },   // no timing during transition
+                onTimeUpdate = { action, ms -> vm.addTime(action, ms) },
                 onProceedToSummary  = {}
             )
         }
