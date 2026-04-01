@@ -27,15 +27,16 @@ import com.example.scoutingapp.data.config.DeviceConfigStore
 import com.example.scoutingapp.data.config.ScoutPosition
 import com.example.scoutingapp.data.config.toLabel
 import com.example.scoutingapp.data.repository.MatchRepository
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-// ── Palette (matches HomeScreen) ─────────────────────────────────────────────
+// ── Palette ───────────────────────────────────────────────────────────────────
 private val BG       = Color(0xFF2A2A2A)
 private val SURFACE  = Color(0xFF3A3A3A)
-private val CARD     = Color(0xFF444444)
 private val ACCENT   = Color(0xFFEBB302)
 private val TEXT     = Color(0xFFF0F0F0)
 private val TEXT_DIM = Color(0xFFAAAAAA)
@@ -65,6 +66,9 @@ class ManualScoutViewModel(
     private val _state = MutableStateFlow(ManualScoutState())
     val state: StateFlow<ManualScoutState> = _state.asStateFlow()
 
+    // Debounce job — cancelled and restarted on every field change
+    private var validationJob: Job? = null
+
     init {
         viewModelScope.launch {
             configStore.configFlow.collect { config ->
@@ -79,50 +83,60 @@ class ManualScoutViewModel(
 
     fun onMatchIdChange(value: String) {
         _state.value = _state.value.copy(matchId = value)
-        validateForm()
+        scheduleValidation()
     }
 
     fun onTeamNumberChange(value: String) {
         _state.value = _state.value.copy(teamNumber = value)
-        validateForm()
+        scheduleValidation()
     }
 
     fun onScouterNameChange(value: String) {
         _state.value = _state.value.copy(scouterName = value)
-        validateForm()
+        scheduleValidation()
     }
 
     fun onPositionChange(position: ScoutPosition) {
         _state.value = _state.value.copy(selectedPosition = position)
-        validateForm()
+        scheduleValidation()
     }
 
-    private fun validateForm() {
+    /**
+     * Cancels any in-flight validation and schedules a new one after 500ms.
+     * This means a network call only fires once the user pauses typing.
+     */
+    private fun scheduleValidation() {
+        validationJob?.cancel()
+        validationJob = viewModelScope.launch {
+            delay(500)
+            validateForm()
+        }
+    }
+
+    private suspend fun validateForm() {
         val state       = _state.value
         val matchId     = state.matchId.toIntOrNull()
-        val teamNumber  = state.teamNumber.toIntOrNull()
-        val position    = state.selectedPosition ?: state.defaultPosition
         val competition = state.competition
+        val position    = state.selectedPosition ?: state.defaultPosition
 
-        if (matchId != null && teamNumber != null && state.scouterName.isNotBlank() && competition != null) {
-            viewModelScope.launch {
-                _state.value = _state.value.copy(isValidating = true)
-
-                val isAlreadyScouted = matchRepository.isMatchScouted(
-                    competition = competition,
-                    position    = position,
-                    matchId     = matchId
-                )
-
-                _state.value = _state.value.copy(
-                    isValidating     = false,
-                    isAlreadyScouted = isAlreadyScouted,
-                    canSubmit        = !isAlreadyScouted
-                )
-            }
-        } else {
+        if (matchId == null || state.scouterName.isBlank() || competition == null) {
             _state.value = _state.value.copy(canSubmit = false, isAlreadyScouted = false)
+            return
         }
+
+        _state.value = _state.value.copy(isValidating = true)
+
+        val isAlreadyScouted = matchRepository.isMatchScouted(
+            competition = competition,
+            position    = position,
+            matchId     = matchId
+        )
+
+        _state.value = _state.value.copy(
+            isValidating     = false,
+            isAlreadyScouted = isAlreadyScouted,
+            canSubmit        = !isAlreadyScouted
+        )
     }
 
     companion object {
@@ -179,7 +193,6 @@ fun ManualScoutScreen(
                 .padding(horizontal = 32.dp, vertical = 20.dp),
             horizontalArrangement = Arrangement.spacedBy(28.dp)
         ) {
-
             // ── LEFT: match info fields ───────────────────────────────────────
             Column(
                 modifier            = Modifier

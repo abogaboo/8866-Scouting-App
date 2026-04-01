@@ -41,30 +41,72 @@ class MatchRepository(
     private val supabase: SupabaseClientProvider = SupabaseClientProvider,
     private val tables: TableResolver = TableResolver
 ) {
+
+    // ── Schedule fetch (cached) ───────────────────────────────────────────────
+
+    private suspend fun getSchedule(competition: Competition): List<QualMatch> {
+        ScheduleCache.getSchedule(competition.key)?.let { return it }
+
+        val fetched = supabase.supabase
+            .from(tables.quals(competition))
+            .select()
+            .decodeList<QualMatch>()
+            .sortedBy { it.id }
+
+        ScheduleCache.putSchedule(competition.key, fetched)
+        return fetched
+    }
+
+    // ── Scouted IDs fetch (cached) ────────────────────────────────────────────
+
+    private suspend fun getScoutedIds(
+        competition: Competition,
+        position: ScoutPosition
+    ): Set<Int> {
+        ScheduleCache.getScoutedIds(competition.key, position)?.let { return it }
+
+        val fetched = fetchScoutedIdsFromNetwork(competition, position)
+        ScheduleCache.putScoutedIds(competition.key, position, fetched)
+        return fetched
+    }
+
+    private suspend fun fetchScoutedIdsFromNetwork(
+        competition: Competition,
+        position: ScoutPosition
+    ): Set<Int> = try {
+        val posStr = TableResolver.positionString(position)
+        supabase.supabase
+            .from(tables.data(competition))
+            .select(columns = Columns.list("match_number")) {
+                filter { eq("scouting_position", posStr) }
+            }
+            .decodeList<ScoutedCheck>()
+            .map { it.match_number }
+            .toSet()
+    } catch (e: Exception) {
+        Log.e("MatchRepository", "fetchScoutedIds failed: ${e.message}")
+        emptySet()
+    }
+
+    // ── Public API ────────────────────────────────────────────────────────────
+
     suspend fun findNextMatch(
         competition: Competition,
         position: ScoutPosition
-    ): Result<NextMatchInfo> {
-        return try {
-            val allMatches = supabase.supabase
-                .from(tables.quals(competition))
-                .select()
-                .decodeList<QualMatch>()
-                .sortedBy { it.id }
+    ): Result<NextMatchInfo> = try {
+        val allMatches = getSchedule(competition)
+        val scoutedIds = getScoutedIds(competition, position)
 
-            val scoutedIds = fetchScoutedIds(competition, position)
+        val next = allMatches.firstOrNull { it.id !in scoutedIds }
+            ?: return Result.failure(Exception("All matches have been scouted for this position"))
 
-            val next = allMatches.firstOrNull { it.id !in scoutedIds }
-                ?: return Result.failure(Exception("All matches have been scouted for this position"))
-
-            Result.success(NextMatchInfo(
-                matchId     = next.id,
-                teamNumber  = getTeamNumber(next, position),
-                scouterName = getScouterName(next, position)
-            ))
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
+        Result.success(NextMatchInfo(
+            matchId     = next.id,
+            teamNumber  = getTeamNumber(next, position),
+            scouterName = getScouterName(next, position)
+        ))
+    } catch (e: Exception) {
+        Result.failure(e)
     }
 
     suspend fun findNextUnscoutedFrom(
@@ -75,13 +117,8 @@ class MatchRepository(
     ): Result<NextMatchInfo> {
         require(direction == 1 || direction == -1)
         return try {
-            val allMatches = supabase.supabase
-                .from(tables.quals(competition))
-                .select()
-                .decodeList<QualMatch>()
-                .sortedBy { it.id }
-
-            val scoutedIds = fetchScoutedIds(competition, position)
+            val allMatches = getSchedule(competition)
+            val scoutedIds = getScoutedIds(competition, position)
 
             val candidates = if (direction > 0)
                 allMatches.filter { it.id > currentMatchId && it.id !in scoutedIds }
@@ -104,32 +141,12 @@ class MatchRepository(
         }
     }
 
-    private suspend fun fetchScoutedIds(
-        competition: Competition,
-        position: ScoutPosition
-    ): Set<Int> {
-        return try {
-            val posStr = TableResolver.positionString(position)
-            supabase.supabase
-                .from(tables.data(competition))
-                .select(columns = Columns.list("match_number")) {
-                    filter { eq("scouting_position", posStr) }
-                }
-                .decodeList<ScoutedCheck>()
-                .map { it.match_number }
-                .toSet()
-        } catch (e: Exception) {
-            Log.e("MatchRepository", "fetchScoutedIds failed: ${e.message}")
-            emptySet()
-        }
-    }
-
     suspend fun isMatchScouted(
         competition: Competition,
         position: ScoutPosition,
         matchId: Int
     ): Boolean = try {
-        fetchScoutedIds(competition, position).contains(matchId)
+        getScoutedIds(competition, position).contains(matchId)
     } catch (e: Exception) {
         false
     }
@@ -138,16 +155,38 @@ class MatchRepository(
         competition: Competition,
         matchId: Int
     ): Result<QualMatch> = try {
-        val match = supabase.supabase
-            .from(tables.quals(competition))
-            .select { filter { eq("id", matchId) } }
-            .decodeSingleOrNull<QualMatch>()
-
-        if (match != null) Result.success(match)
-        else Result.failure(Exception("Match $matchId not found"))
+        // Try cache first
+        val cached = ScheduleCache.getSchedule(competition.key)?.firstOrNull { it.id == matchId }
+        if (cached != null) {
+            Result.success(cached)
+        } else {
+            val match = supabase.supabase
+                .from(tables.quals(competition))
+                .select { filter { eq("id", matchId) } }
+                .decodeSingleOrNull<QualMatch>()
+            if (match != null) Result.success(match)
+            else Result.failure(Exception("Match $matchId not found"))
+        }
     } catch (e: Exception) {
         Result.failure(e)
     }
+
+    /**
+     * after successful submit, next [findNextMatch] re-fetches
+     * scouted IDs from the network for this position.
+     */
+    fun invalidateScoutedIds(competition: Competition, position: ScoutPosition) {
+        ScheduleCache.invalidateScoutedIds(competition.key, position)
+    }
+
+    /**
+     * when competition changes, schedule is re-fetched from network.
+     */
+    fun invalidateSchedule(competition: Competition) {
+        ScheduleCache.invalidateSchedule(competition.key)
+    }
+
+    // ── Helpers ───────────────────────────────────────────────────────────────
 
     private fun getTeamNumber(match: QualMatch, position: ScoutPosition): Int =
         when (position) {

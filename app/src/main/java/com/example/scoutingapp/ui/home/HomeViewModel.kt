@@ -9,6 +9,7 @@ import com.example.scoutingapp.data.config.DeviceConfigStore
 import com.example.scoutingapp.data.config.ScoutPosition
 import com.example.scoutingapp.data.repository.MatchRepository
 import com.example.scoutingapp.data.repository.NextMatchInfo
+import com.example.scoutingapp.data.repository.ScheduleCache
 import com.example.scoutingapp.data.scout.MatchStateStore
 import com.example.scoutingapp.data.scout.SavedMatchState
 import kotlinx.coroutines.Job
@@ -53,7 +54,7 @@ class HomeViewModel(
     private var shiftJob: Job? = null
     private var pendingNavigate: ((matchId: Int, teamNumber: Int, scouterName: String) -> Unit)? = null
 
-// ── Resume ────────────────────────────────────────────────────────────────
+    // ── Resume ────────────────────────────────────────────────────────────────
 
     val pendingResume: StateFlow<SavedMatchState?> =
         matchStateStore.savedStateFlow
@@ -63,16 +64,16 @@ class HomeViewModel(
         viewModelScope.launch { matchStateStore.clear() }
     }
 
-// ── Device config ─────────────────────────────────────────────────────────
+    // ── Device config ─────────────────────────────────────────────────────────
 
     val deviceConfig: StateFlow<DeviceConfig> =
         configStore.configFlow.stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = DeviceConfig(
-                competition = Competition("dalton", "Dalton"),
+                competition   = Competition("dalton", "Dalton"),
                 scoutPosition = ScoutPosition.RED_1,
-                scoutName = ""
+                scoutName     = ""
             )
         )
 
@@ -83,14 +84,20 @@ class HomeViewModel(
     fun loadCompetitions() {
         viewModelScope.launch {
             _competitionsLoading.value = true
-            val competitions = competitionRepo.fetchCompetitions()
-            _availableCompetitions.value = competitions
+            _availableCompetitions.value = competitionRepo.fetchCompetitions()
             _competitionsLoading.value = false
         }
     }
 
     fun changeCompetition(newComp: Competition) {
-        viewModelScope.launch { configStore.updateCompetition(newComp) }
+        viewModelScope.launch {
+            // Invalidate all cached data for the old competition before switching
+            val old = configStore.configFlow.first()
+            ScheduleCache.invalidateAll()
+            matchRepository.invalidateSchedule(old.competition)
+
+            configStore.updateCompetition(newComp)
+        }
     }
 
     fun changeScoutPosition(newPosition: ScoutPosition) {
@@ -108,7 +115,7 @@ class HomeViewModel(
             val config = configStore.configFlow.first()
             val result = matchRepository.findNextMatch(
                 competition = config.competition,
-                position = config.scoutPosition
+                position    = config.scoutPosition
             )
             _nextMatchLoading.value = false
             result.fold(
@@ -127,7 +134,7 @@ class HomeViewModel(
             val config = configStore.configFlow.first()
             val result = matchRepository.findNextMatch(
                 competition = config.competition,
-                position = config.scoutPosition
+                position    = config.scoutPosition
             )
             _dialogState.value = result.fold(
                 onSuccess = { NextMatchDialogState.Ready(it) },
@@ -138,7 +145,7 @@ class HomeViewModel(
 
     fun shiftPendingMatch(direction: Int) {
         val currentInfo = when (val s = _dialogState.value) {
-            is NextMatchDialogState.Ready -> s.info
+            is NextMatchDialogState.Ready    -> s.info
             is NextMatchDialogState.Shifting -> s.info
             else -> return
         }
@@ -147,10 +154,10 @@ class HomeViewModel(
             _dialogState.value = NextMatchDialogState.Shifting(currentInfo)
             val config = configStore.configFlow.first()
             val result = matchRepository.findNextUnscoutedFrom(
-                competition = config.competition,
-                position = config.scoutPosition,
+                competition    = config.competition,
+                position       = config.scoutPosition,
                 currentMatchId = currentInfo.matchId,
-                direction = direction
+                direction      = direction
             )
             _dialogState.value = result.fold(
                 onSuccess = { NextMatchDialogState.Ready(it) },

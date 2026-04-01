@@ -9,6 +9,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.scoutingapp.data.config.Competition
+import com.example.scoutingapp.data.config.ScoutPosition
+import com.example.scoutingapp.data.repository.MatchRepository
+import com.example.scoutingapp.data.repository.ScheduleCache
 import com.example.scoutingapp.data.scout.MatchStateStore
 import com.example.scoutingapp.data.scout.SavedMatchState
 import com.example.scoutingapp.domain.TableResolver
@@ -45,7 +48,9 @@ data class ScoutUiState(
     val totalDurationSec: Int = 160,
     val isSubmitting: Boolean = false,
     val submitSuccess: Boolean = false,
-    val submitError: String? = null
+    val submitError: String? = null,
+    // True while a queued payload is waiting for connectivity
+    val submitPending: Boolean = false
 ) {
     val remainingSec: Int get() = max(0, totalDurationSec - elapsedSec)
 
@@ -59,33 +64,34 @@ data class ScoutUiState(
 
 @Serializable
 data class ScoutDataPayload(
-    @SerialName("match_number")              val matchNumber: Int,
-    @SerialName("team_number")               val teamNumber: Int,
-    @SerialName("scouting_position")         val scoutingPosition: String,
-    @SerialName("scouter_name")              val scouterName: String,
+    @SerialName("match_number")               val matchNumber: Int,
+    @SerialName("team_number")                val teamNumber: Int,
+    @SerialName("scouting_position")          val scoutingPosition: String,
+    @SerialName("scouter_name")               val scouterName: String,
     val preload: Boolean,
-    @SerialName("on_field")                  val onField: Boolean,
-    @SerialName("won_auto")                  val wonAuto: Boolean,
+    @SerialName("on_field")                   val onField: Boolean,
+    @SerialName("won_auto")                   val wonAuto: Boolean,
     val bump: Boolean,
     val trench: Boolean,
-    @SerialName("ground_intake")             val groundIntake: Boolean,
+    @SerialName("ground_intake")              val groundIntake: Boolean,
     val station: Boolean,
-    @SerialName("driver_skill")              val driverSkill: Int,
-    @SerialName("aclimb_level")              val aclimbLevel: Int,
-    @SerialName("eclimb_level")              val eclimbLevel: Int,
-    @SerialName("fuel_percent")              val fuelPercent: Int,
-    @SerialName("alliance_auto_fuel_score")  val allianceAutoFuelScore: Int,
+    @SerialName("driver_skill")               val driverSkill: Int,
+    @SerialName("aclimb_level")               val aclimbLevel: Int,
+    @SerialName("eclimb_level")               val eclimbLevel: Int,
+    @SerialName("fuel_percent")               val fuelPercent: Int,
+    @SerialName("alliance_auto_fuel_score")   val allianceAutoFuelScore: Int,
     @SerialName("alliance_teleop_fuel_score") val allianceTeleopFuelScore: Int,
-    @SerialName("won_match")                 val wonMatch: Boolean,
+    @SerialName("won_match")                  val wonMatch: Boolean,
     val notes: String,
-    @SerialName("avg_intake")                val avgIntake: Double,
-    @SerialName("avg_shoot")                 val avgShoot: Double,
-    @SerialName("avg_defend")                val avgDefend: Double,
+    @SerialName("avg_intake")                 val avgIntake: Double,
+    @SerialName("avg_shoot")                  val avgShoot: Double,
+    @SerialName("avg_defend")                 val avgDefend: Double,
 )
 
 class ScoutViewModel(
     private val supabase: SupabaseClient,
-    private val matchStateStore: MatchStateStore
+    private val matchStateStore: MatchStateStore,
+    private val matchRepository: MatchRepository = MatchRepository()
 ) : ViewModel() {
 
     private val phasePlan = listOf(
@@ -103,10 +109,16 @@ class ScoutViewModel(
 
     private var timerJob: Job? = null
     private var periodicSaveJob: Job? = null
+    private var retryJob: Job? = null
     private var startMillis: Long = 0L
     private var initialized = false
 
-    // ── Init ─────────────────────────────────────────────────────────────────
+    // In-memory submit queue — holds at most one payload at a time
+    // (a scouter submits once per match)
+    private var pendingPayload: ScoutDataPayload? = null
+    private var pendingTableName: String? = null
+
+    // ── Init ──────────────────────────────────────────────────────────────────
 
     fun initialize(
         competition: String,
@@ -183,8 +195,7 @@ class ScoutViewModel(
         val resumedElapsed = min(saved.elapsedSec + fastForwardSec, 160)
         val stage = resolveStageOnResume(saved.stageName, resumedElapsed, saved.autoWinnerName)
 
-        // Collapse any old per-stage keys (auto_intake, s1_shoot, end_defend, …) into
-        // the three unified keys so resumed sessions from the old format still work.
+        // Collapse any old per-stage keys into the three unified keys
         val restoredTotals = mutableMapOf("intake" to 0L, "shoot" to 0L, "defend" to 0L)
         val restoredCounts = mutableMapOf("intake" to 0,  "shoot" to 0,  "defend" to 0)
         saved.timeTotals.forEach { (key, ms) ->
@@ -203,19 +214,19 @@ class ScoutViewModel(
         }
 
         uiState = ScoutUiState(
-            competition    = saved.competition,
-            matchId        = saved.matchId,
-            teamNumber     = saved.teamNumber,
-            positionLabel  = saved.positionLabel,
-            deviceAlliance = allianceFromLabel(saved.positionLabel),
-            autoWinner     = saved.autoWinnerName?.let { Alliance.valueOf(it) },
-            activeShifts   = saved.activeShifts.toSet(),
-            stage          = stage,
-            timeTotals     = restoredTotals,
-            timeCounts     = restoredCounts,
-            data           = data,
-            isClockRunning = saved.clockWasRunning,
-            elapsedSec     = resumedElapsed,
+            competition      = saved.competition,
+            matchId          = saved.matchId,
+            teamNumber       = saved.teamNumber,
+            positionLabel    = saved.positionLabel,
+            deviceAlliance   = allianceFromLabel(saved.positionLabel),
+            autoWinner       = saved.autoWinnerName?.let { Alliance.valueOf(it) },
+            activeShifts     = saved.activeShifts.toSet(),
+            stage            = stage,
+            timeTotals       = restoredTotals,
+            timeCounts       = restoredCounts,
+            data             = data,
+            isClockRunning   = saved.clockWasRunning,
+            elapsedSec       = resumedElapsed,
             totalDurationSec = 160
         )
 
@@ -262,7 +273,7 @@ class ScoutViewModel(
     fun setAutoWinner(winner: Alliance) {
         val won = (winner == uiState.deviceAlliance)
         uiState = uiState.copy(
-            data = uiState.data.toMutableMap().also { it["won_auto"] = won },
+            data         = uiState.data.toMutableMap().also { it["won_auto"] = won },
             autoWinner   = winner,
             activeShifts = activeShiftsFor(uiState.deviceAlliance, winner),
             stage        = stageForSecond(uiState.elapsedSec)
@@ -407,57 +418,118 @@ class ScoutViewModel(
             return
         }
         viewModelScope.launch {
-            try {
-                uiState = uiState.copy(isSubmitting = true, submitError = null)
-                calculateAverages()
+            uiState = uiState.copy(isSubmitting = true, submitError = null)
+            calculateAverages()
 
-                val d            = uiState.data
-                val positionStr  = TableResolver.positionString(parsePositionLabel(uiState.positionLabel))
-                val payload = ScoutDataPayload(
-                    matchNumber             = uiState.matchId,
-                    teamNumber              = uiState.teamNumber,
-                    scoutingPosition        = positionStr,
-                    scouterName             = uiState.scouterName,
-                    preload                 = d["preload"]  as? Boolean ?: false,
-                    onField                 = d["on_field"] as? Boolean ?: true,
-                    wonAuto                 = d["won_auto"] as? Boolean ?: false,
-                    bump                    = d["bump"]     as? Boolean ?: false,
-                    trench                  = d["trench"]   as? Boolean ?: false,
-                    groundIntake            = d["ground_intake"] as? Boolean ?: false,
-                    station                 = d["station"]  as? Boolean ?: false,
-                    driverSkill             = d["driver_skill"]  as? Int ?: 3,
-                    aclimbLevel             = d["aclimb_level"]  as? Int ?: 0,
-                    eclimbLevel             = d["eclimb_level"]  as? Int ?: 0,
-                    fuelPercent             = d["fuel_percent"]  as? Int ?: 0,
-                    allianceAutoFuelScore   = (d["alliance_auto_fuel_score"]   as? String)?.toIntOrNull() ?: 0,
-                    allianceTeleopFuelScore = (d["alliance_teleop_fuel_score"] as? String)?.toIntOrNull() ?: 0,
-                    wonMatch                = d["won_match"] as Boolean,
-                    notes                   = d["notes"]    as? String ?: "",
-                    avgIntake               = d["avg_intake"] as? Double ?: 0.0,
-                    avgShoot                = d["avg_shoot"]  as? Double ?: 0.0,
-                    avgDefend               = d["avg_defend"] as? Double ?: 0.0,
-                )
+            val d           = uiState.data
+            val positionStr = TableResolver.positionString(parsePositionLabel(uiState.positionLabel))
+            val payload = ScoutDataPayload(
+                matchNumber             = uiState.matchId,
+                teamNumber              = uiState.teamNumber,
+                scoutingPosition        = positionStr,
+                scouterName             = uiState.scouterName,
+                preload                 = d["preload"]  as? Boolean ?: false,
+                onField                 = d["on_field"] as? Boolean ?: true,
+                wonAuto                 = d["won_auto"] as? Boolean ?: false,
+                bump                    = d["bump"]     as? Boolean ?: false,
+                trench                  = d["trench"]   as? Boolean ?: false,
+                groundIntake            = d["ground_intake"] as? Boolean ?: false,
+                station                 = d["station"]  as? Boolean ?: false,
+                driverSkill             = d["driver_skill"]  as? Int ?: 3,
+                aclimbLevel             = d["aclimb_level"]  as? Int ?: 0,
+                eclimbLevel             = d["eclimb_level"]  as? Int ?: 0,
+                fuelPercent             = d["fuel_percent"]  as? Int ?: 0,
+                allianceAutoFuelScore   = (d["alliance_auto_fuel_score"]   as? String)?.toIntOrNull() ?: 0,
+                allianceTeleopFuelScore = (d["alliance_teleop_fuel_score"] as? String)?.toIntOrNull() ?: 0,
+                wonMatch                = d["won_match"] as Boolean,
+                notes                   = d["notes"]    as? String ?: "",
+                avgIntake               = d["avg_intake"] as? Double ?: 0.0,
+                avgShoot                = d["avg_shoot"]  as? Double ?: 0.0,
+                avgDefend               = d["avg_defend"] as? Double ?: 0.0,
+            )
+            val tableName = TableResolver.data(Competition(uiState.competition, ""))
 
-                val tableName = TableResolver.data(Competition(uiState.competition, ""))
-                Log.d("ScoutVM", "Submitting to $tableName: $payload")
-                supabase.from(tableName).insert(payload)
-
-                timerJob?.cancel()
-                periodicSaveJob?.cancel()
-                matchStateStore.clear()
-
-                uiState = uiState.copy(isSubmitting = false, submitSuccess = true)
-                delay(500)
-                onSuccess()
-
-            } catch (e: Exception) {
+            // Attempt immediate send
+            val sent = trySend(payload, tableName)
+            if (sent) {
+                onSubmitSuccess(payload, onSuccess)
+            } else {
+                // Queue it and show pending state — retry loop will drain it
+                pendingPayload   = payload
+                pendingTableName = tableName
                 uiState = uiState.copy(
-                    isSubmitting = false,
-                    submitError  = "Failed to submit data: ${e.message}"
+                    isSubmitting  = false,
+                    submitPending = true
                 )
+                startRetryLoop(onSuccess)
             }
         }
     }
+
+    /**
+     * Attempt a single insert. Returns true on success, false on any exception.
+     */
+    private suspend fun trySend(payload: ScoutDataPayload, tableName: String): Boolean = try {
+        supabase.from(tableName).insert(payload)
+        Log.d("ScoutVM", "Submit succeeded: $tableName match=${payload.matchNumber}")
+        true
+    } catch (e: Exception) {
+        Log.w("ScoutVM", "Submit failed (will retry): ${e.message}")
+        false
+    }
+
+    /**
+     * Exponential-backoff retry loop. Retries at 5s, 10s, 20s, 40s, then every 60s.
+     * Keeps running until the payload is sent or the ViewModel is cleared.
+     */
+    private fun startRetryLoop(onSuccess: () -> Unit) {
+        retryJob?.cancel()
+        retryJob = viewModelScope.launch {
+            val backoffMs = longArrayOf(5_000, 10_000, 20_000, 40_000)
+            var attempt = 0
+            while (isActive) {
+                val waitMs = if (attempt < backoffMs.size) backoffMs[attempt] else 60_000L
+                delay(waitMs)
+                attempt++
+
+                val payload   = pendingPayload   ?: break
+                val tableName = pendingTableName ?: break
+
+                if (trySend(payload, tableName)) {
+                    onSubmitSuccess(payload, onSuccess)
+                    break
+                }
+            }
+        }
+    }
+
+    private fun onSubmitSuccess(payload: ScoutDataPayload, onSuccess: () -> Unit) {
+        timerJob?.cancel()
+        periodicSaveJob?.cancel()
+        retryJob?.cancel()
+
+        pendingPayload   = null
+        pendingTableName = null
+
+        // Invalidate scouted-IDs cache so findNextMatch reflects this submission
+        val competition = Competition(uiState.competition, "")
+        val position    = parsePositionLabel(uiState.positionLabel)
+        matchRepository.invalidateScoutedIds(competition, position)
+
+        viewModelScope.launch { matchStateStore.clear() }
+
+        uiState = uiState.copy(
+            isSubmitting  = false,
+            submitSuccess = true,
+            submitPending = false
+        )
+        viewModelScope.launch {
+            delay(500)
+            onSuccess()
+        }
+    }
+
+    // ── Averages ──────────────────────────────────────────────────────────────
 
     private fun calculateAverages() {
         updateField("avg_intake", calcAvg("intake"))
@@ -472,14 +544,14 @@ class ScoutViewModel(
         else ((totalMs.toDouble() / totalCount / 1000.0) * 10).toLong() / 10.0
     }
 
-    private fun parsePositionLabel(label: String): com.example.scoutingapp.data.config.ScoutPosition =
+    private fun parsePositionLabel(label: String): ScoutPosition =
         when (label.replace(" ", "_").uppercase()) {
-            "RED_1"  -> com.example.scoutingapp.data.config.ScoutPosition.RED_1
-            "RED_2"  -> com.example.scoutingapp.data.config.ScoutPosition.RED_2
-            "RED_3"  -> com.example.scoutingapp.data.config.ScoutPosition.RED_3
-            "BLUE_1" -> com.example.scoutingapp.data.config.ScoutPosition.BLUE_1
-            "BLUE_2" -> com.example.scoutingapp.data.config.ScoutPosition.BLUE_2
-            "BLUE_3" -> com.example.scoutingapp.data.config.ScoutPosition.BLUE_3
+            "RED_1"  -> ScoutPosition.RED_1
+            "RED_2"  -> ScoutPosition.RED_2
+            "RED_3"  -> ScoutPosition.RED_3
+            "BLUE_1" -> ScoutPosition.BLUE_1
+            "BLUE_2" -> ScoutPosition.BLUE_2
+            "BLUE_3" -> ScoutPosition.BLUE_3
             else     -> throw IllegalArgumentException("Invalid position label: $label")
         }
 
