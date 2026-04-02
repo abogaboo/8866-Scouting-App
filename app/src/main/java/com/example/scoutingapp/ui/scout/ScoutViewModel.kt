@@ -56,10 +56,10 @@ data class ScoutUiState(
     val remainingSec: Int get() = max(0, totalDurationSec - elapsedSec)
 
     val canSubmit: Boolean get() {
-        val wonMatchFilled = data["won_match"] as? Boolean != null
-        val autoFuelFilled = (data["alliance_auto_fuel_score"] as? String).orEmpty().isNotBlank()
-        val teleopFuelFilled = (data["alliance_teleop_fuel_score"] as? String).orEmpty().isNotBlank()
-        return wonMatchFilled && autoFuelFilled && teleopFuelFilled
+        val wonMatchFilled      = data["won_match"] as? Boolean != null
+        val autoFuelFilled      = (data["alliance_auto_fuel_score"] as? String).orEmpty().isNotBlank()
+        val teleopFuelFilled    = (data["alliance_teleop_fuel_score"] as? String).orEmpty().isNotBlank()
+        return wonMatchFilled && autoFuelFilled && teleopFuelFilled && fuelPercentTouched
     }
 }
 
@@ -77,8 +77,6 @@ data class ScoutDataPayload(
     @SerialName("ground_intake")              val groundIntake: Boolean,
     val station: Boolean,
     @SerialName("driver_skill")               val driverSkill: Int,
-    @SerialName("aclimb_level")               val aclimbLevel: Int,
-    @SerialName("eclimb_level")               val eclimbLevel: Int,
     @SerialName("fuel_percent")               val fuelPercent: Int,
     @SerialName("alliance_auto_fuel_score")   val allianceAutoFuelScore: Int,
     @SerialName("alliance_teleop_fuel_score") val allianceTeleopFuelScore: Int,
@@ -114,8 +112,6 @@ class ScoutViewModel(
     private var startMillis: Long = 0L
     private var initialized = false
 
-    // In-memory submit queue — holds at most one payload at a time
-    // (a scouter submits once per match)
     private var pendingPayload: ScoutDataPayload? = null
     private var pendingTableName: String? = null
 
@@ -154,9 +150,7 @@ class ScoutViewModel(
                 "trench"                     to false,
                 "ground_intake"              to false,
                 "station"                    to false,
-                "driver_skill"               to 3,
-                "aclimb_level"               to 0,
-                "eclimb_level"               to 0,
+                "driver_skill"               to null,   // null until explicitly selected
                 "fuel_percent"               to 0,
                 "alliance_auto_fuel_score"   to "",
                 "alliance_teleop_fuel_score" to "",
@@ -197,7 +191,6 @@ class ScoutViewModel(
         val resumedElapsed = min(saved.elapsedSec + fastForwardSec, 160)
         val stage = resolveStageOnResume(saved.stageName, resumedElapsed, saved.autoWinnerName)
 
-        // Collapse any old per-stage keys into the three unified keys
         val restoredTotals = mutableMapOf("intake" to 0L, "shoot" to 0L, "defend" to 0L)
         val restoredCounts = mutableMapOf("intake" to 0,  "shoot" to 0,  "defend" to 0)
         saved.timeTotals.forEach { (key, ms) ->
@@ -221,20 +214,21 @@ class ScoutViewModel(
         val fuelPercentTouched = (data["fuel_percent"] as? Int ?: 0) > 0
 
         uiState = ScoutUiState(
-            competition      = saved.competition,
-            matchId          = saved.matchId,
-            teamNumber       = saved.teamNumber,
-            positionLabel    = saved.positionLabel,
-            deviceAlliance   = allianceFromLabel(saved.positionLabel),
-            autoWinner       = saved.autoWinnerName?.let { Alliance.valueOf(it) },
-            activeShifts     = saved.activeShifts.toSet(),
-            stage            = stage,
-            timeTotals       = restoredTotals,
-            timeCounts       = restoredCounts,
-            data             = data,
-            isClockRunning   = saved.clockWasRunning,
-            elapsedSec       = resumedElapsed,
-            totalDurationSec = 160
+            competition        = saved.competition,
+            matchId            = saved.matchId,
+            teamNumber         = saved.teamNumber,
+            positionLabel      = saved.positionLabel,
+            deviceAlliance     = allianceFromLabel(saved.positionLabel),
+            autoWinner         = saved.autoWinnerName?.let { Alliance.valueOf(it) },
+            activeShifts       = saved.activeShifts.toSet(),
+            stage              = stage,
+            timeTotals         = restoredTotals,
+            timeCounts         = restoredCounts,
+            data               = data,
+            isClockRunning     = saved.clockWasRunning,
+            elapsedSec         = resumedElapsed,
+            totalDurationSec   = 160,
+            fuelPercentTouched = fuelPercentTouched
         )
 
         if (saved.clockWasRunning) {
@@ -321,7 +315,8 @@ class ScoutViewModel(
                 )
                 withContext(Dispatchers.Main) {
                     uiState = uiState.copy(elapsedSec = elapsed)
-                    if (uiState.stage != ScoutStage.Summary) {
+                    if (uiState.stage != ScoutStage.Capabilities &&
+                        uiState.stage != ScoutStage.Debrief) {
                         uiState = uiState.copy(
                             stage = when {
                                 elapsed >= 20 && uiState.autoWinner == null -> ScoutStage.AutoWinnerScreen
@@ -391,7 +386,8 @@ class ScoutViewModel(
         is ScoutStage.Shift3           -> "Shift3"
         is ScoutStage.Shift4           -> "Shift4"
         is ScoutStage.Endgame          -> "Endgame"
-        is ScoutStage.Summary          -> "Summary"
+        is ScoutStage.Capabilities     -> "Capabilities"
+        is ScoutStage.Debrief          -> "Debrief"
     }
 
     private fun resolveStageOnResume(
@@ -409,7 +405,8 @@ class ScoutViewModel(
         "Shift3"           -> ScoutStage.Shift3
         "Shift4"           -> ScoutStage.Shift4
         "Endgame"          -> ScoutStage.Endgame
-        "Summary"          -> ScoutStage.Summary
+        "Capabilities"     -> ScoutStage.Capabilities
+        "Debrief"          -> ScoutStage.Debrief
         else               -> stageForSecond(elapsedSec)
     }
 
@@ -439,47 +436,37 @@ class ScoutViewModel(
                 teamNumber              = uiState.teamNumber,
                 scoutingPosition        = positionStr,
                 scouterName             = uiState.scouterName,
-                preload                 = d["preload"]  as? Boolean ?: false,
-                onField                 = d["on_field"] as? Boolean ?: true,
-                wonAuto                 = d["won_auto"] as? Boolean ?: false,
-                bump                    = d["bump"]     as? Boolean ?: false,
-                trench                  = d["trench"]   as? Boolean ?: false,
+                preload                 = d["preload"]       as? Boolean ?: false,
+                onField                 = d["on_field"]      as? Boolean ?: true,
+                wonAuto                 = d["won_auto"]      as? Boolean ?: false,
+                bump                    = d["bump"]          as? Boolean ?: false,
+                trench                  = d["trench"]        as? Boolean ?: false,
                 groundIntake            = d["ground_intake"] as? Boolean ?: false,
-                station                 = d["station"]  as? Boolean ?: false,
-                driverSkill             = d["driver_skill"]  as? Int ?: 3,
-                aclimbLevel             = d["aclimb_level"]  as? Int ?: 0,
-                eclimbLevel             = d["eclimb_level"]  as? Int ?: 0,
-                fuelPercent             = d["fuel_percent"]  as? Int ?: 0,
+                station                 = d["station"]       as? Boolean ?: false,
+                driverSkill             = d["driver_skill"]  as? Int     ?: 0,
+                fuelPercent             = d["fuel_percent"]  as? Int     ?: 0,
                 allianceAutoFuelScore   = (d["alliance_auto_fuel_score"]   as? String)?.toIntOrNull() ?: 0,
                 allianceTeleopFuelScore = (d["alliance_teleop_fuel_score"] as? String)?.toIntOrNull() ?: 0,
-                wonMatch                = d["won_match"] as Boolean,
-                notes                   = d["notes"]    as? String ?: "",
-                avgIntake               = d["avg_intake"] as? Double ?: 0.0,
-                avgShoot                = d["avg_shoot"]  as? Double ?: 0.0,
-                avgDefend               = d["avg_defend"] as? Double ?: 0.0,
+                wonMatch                = d["won_match"]     as Boolean,
+                notes                   = d["notes"]         as? String  ?: "",
+                avgIntake               = d["avg_intake"]    as? Double  ?: 0.0,
+                avgShoot                = d["avg_shoot"]     as? Double  ?: 0.0,
+                avgDefend               = d["avg_defend"]    as? Double  ?: 0.0,
             )
             val tableName = TableResolver.data(Competition(uiState.competition, ""))
 
-            // Attempt immediate send
             val sent = trySend(payload, tableName)
             if (sent) {
                 onSubmitSuccess(payload, onSuccess)
             } else {
-                // Queue it and show pending state — retry loop will drain it
                 pendingPayload   = payload
                 pendingTableName = tableName
-                uiState = uiState.copy(
-                    isSubmitting  = false,
-                    submitPending = true
-                )
+                uiState = uiState.copy(isSubmitting = false, submitPending = true)
                 startRetryLoop(onSuccess)
             }
         }
     }
 
-    /**
-     * Attempt a single insert. Returns true on success, false on any exception.
-     */
     private suspend fun trySend(payload: ScoutDataPayload, tableName: String): Boolean = try {
         supabase.from(tableName).insert(payload)
         Log.d("ScoutVM", "Submit succeeded: $tableName match=${payload.matchNumber}")
@@ -489,10 +476,6 @@ class ScoutViewModel(
         false
     }
 
-    /**
-     * Exponential-backoff retry loop. Retries at 5s, 10s, 20s, 40s, then every 60s.
-     * Keeps running until the payload is sent or the ViewModel is cleared.
-     */
     private fun startRetryLoop(onSuccess: () -> Unit) {
         retryJob?.cancel()
         retryJob = viewModelScope.launch {
@@ -502,10 +485,8 @@ class ScoutViewModel(
                 val waitMs = if (attempt < backoffMs.size) backoffMs[attempt] else 60_000L
                 delay(waitMs)
                 attempt++
-
                 val payload   = pendingPayload   ?: break
                 val tableName = pendingTableName ?: break
-
                 if (trySend(payload, tableName)) {
                     onSubmitSuccess(payload, onSuccess)
                     break
@@ -518,26 +499,16 @@ class ScoutViewModel(
         timerJob?.cancel()
         periodicSaveJob?.cancel()
         retryJob?.cancel()
-
         pendingPayload   = null
         pendingTableName = null
 
-        // Invalidate scouted-IDs cache so findNextMatch reflects this submission
         val competition = Competition(uiState.competition, "")
         val position    = parsePositionLabel(uiState.positionLabel)
         matchRepository.invalidateScoutedIds(competition, position)
 
         viewModelScope.launch { matchStateStore.clear() }
-
-        uiState = uiState.copy(
-            isSubmitting  = false,
-            submitSuccess = true,
-            submitPending = false
-        )
-        viewModelScope.launch {
-            delay(500)
-            onSuccess()
-        }
+        uiState = uiState.copy(isSubmitting = false, submitSuccess = true, submitPending = false)
+        viewModelScope.launch { delay(500); onSuccess() }
     }
 
     // ── Averages ──────────────────────────────────────────────────────────────
