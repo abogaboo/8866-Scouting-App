@@ -49,8 +49,9 @@ data class ScoutUiState(
     val isSubmitting: Boolean = false,
     val submitSuccess: Boolean = false,
     val submitError: String? = null,
-    // True while a queued payload is waiting for connectivity
-    val submitPending: Boolean = false
+    val submitPending: Boolean = false,
+    // Tracks whether the fuel percent slider has been explicitly touched
+    val fuelPercentTouched: Boolean = false
 ) {
     val remainingSec: Int get() = max(0, totalDurationSec - elapsedSec)
 
@@ -165,7 +166,8 @@ class ScoutViewModel(
                 "avg_shoot"                  to 0.0,
                 "avg_defend"                 to 0.0
             ),
-            totalDurationSec = 160
+            totalDurationSec  = 160,
+            fuelPercentTouched = false
         )
         Log.d("ScoutVM", "initialized: match=$matchId team=$teamNumber scouter=$scouterName")
         viewModelScope.launch { saveSnapshot() }
@@ -213,6 +215,11 @@ class ScoutViewModel(
             }
         }
 
+        // fuelPercentTouched: infer from saved data — if fuel_percent is non-zero
+        // it was definitely touched; if zero we can't tell, so we restore conservatively
+        // as untouched so the scouter must confirm it.
+        val fuelPercentTouched = (data["fuel_percent"] as? Int ?: 0) > 0
+
         uiState = ScoutUiState(
             competition      = saved.competition,
             matchId          = saved.matchId,
@@ -242,6 +249,10 @@ class ScoutViewModel(
     fun updateField(field: String, value: Any?) {
         uiState = uiState.copy(data = uiState.data.toMutableMap().also { it[field] = value })
         viewModelScope.launch { saveSnapshot() }
+    }
+
+    fun setFuelPercentTouched() {
+        uiState = uiState.copy(fuelPercentTouched = true)
     }
 
     fun addTime(action: String, additionalMs: Long) {
@@ -413,7 +424,7 @@ class ScoutViewModel(
     fun submitData(onSuccess: () -> Unit) {
         if (!uiState.canSubmit) {
             uiState = uiState.copy(
-                submitError = "Please fill in Won Match and Alliance Fuel Score before submitting."
+                submitError = "Please fill in all required fields before submitting."
             )
             return
         }
