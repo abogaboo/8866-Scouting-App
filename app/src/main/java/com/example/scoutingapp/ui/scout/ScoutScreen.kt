@@ -75,8 +75,6 @@ fun ScoutScreen(
         }
 
         is ScoutStage.Auto -> {
-            // Auto gets its own composition — it is always followed by
-            // AutoWinnerScreen, not directly by Transition.
             MainScoutingStage(
                 teamNumber         = state.teamNumber,
                 matchId            = state.matchId,
@@ -101,10 +99,6 @@ fun ScoutScreen(
             )
         }
 
-        // Transition → Shift1 → Shift2 → Shift3 → Shift4 → Endgame all share
-        // the same composition node via key("main_scouting_stage"), so Compose
-        // never tears down MainScoutingStage between these stages and
-        // HoldTimerButton pointer input is never interrupted mid-press.
         is ScoutStage.Transition,
         is ScoutStage.Shift1,
         is ScoutStage.Shift2,
@@ -141,18 +135,16 @@ fun ScoutScreen(
                 teamNumber                      = state.teamNumber,
                 matchId                         = state.matchId,
                 positionLabel                   = state.positionLabel,
-                bump                            = (state.data["bump"] as? Boolean) ?: false,
-                trench                          = (state.data["trench"] as? Boolean) ?: false,
+                bump                            = (state.data["bump"]          as? Boolean) ?: false,
+                trench                          = (state.data["trench"]        as? Boolean) ?: false,
                 groundIntake                    = (state.data["ground_intake"] as? Boolean) ?: false,
-                station                         = (state.data["station"] as? Boolean) ?: false,
-                driverSkill                     = (state.data["driver_skill"] as? Int) ?: 3,
-                aclimbLevel                     = (state.data["aclimb_level"] as? Int) ?: 0,
-                eclimbLevel                     = (state.data["eclimb_level"] as? Int) ?: 0,
-                fuelPercent                     = (state.data["fuel_percent"] as? Int) ?: 0,
-                allianceAutoFuelScore           = (state.data["alliance_auto_fuel_score"] as? String) ?: "",
+                station                         = (state.data["station"]       as? Boolean) ?: false,
+                driverSkill                     = (state.data["driver_skill"]  as? Int)     ?: 3,
+                fuelPercent                     = (state.data["fuel_percent"]  as? Int)     ?: 0,
+                allianceAutoFuelScore           = (state.data["alliance_auto_fuel_score"]   as? String) ?: "",
                 allianceTeleopFuelScore         = (state.data["alliance_teleop_fuel_score"] as? String) ?: "",
                 wonMatch                        = state.data["won_match"] as? Boolean,
-                notes                           = (state.data["notes"] as? String) ?: "",
+                notes                           = (state.data["notes"]    as? String) ?: "",
                 isSubmitting                    = state.isSubmitting,
                 canSubmit                       = state.canSubmit,
                 onBumpChange                    = { vm.updateField("bump", it) },
@@ -160,8 +152,6 @@ fun ScoutScreen(
                 onGroundIntakeChange            = { vm.updateField("ground_intake", it) },
                 onStationChange                 = { vm.updateField("station", it) },
                 onDriverSkillChange             = { vm.updateField("driver_skill", it) },
-                onAclimbLevelChange             = { vm.updateField("aclimb_level", it) },
-                onEclimbLevelChange             = { vm.updateField("eclimb_level", it) },
                 onFuelPercentChange             = { vm.updateField("fuel_percent", it) },
                 onAllianceAutoFuelScoreChange   = { vm.updateField("alliance_auto_fuel_score", it) },
                 onAllianceTeleopFuelScoreChange = { vm.updateField("alliance_teleop_fuel_score", it) },

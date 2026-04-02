@@ -166,8 +166,6 @@ class DataRepository(
                         avgDefend           = 0.0,
                         avgFuelPercent      = 0.0,
                         avgDriverSkill      = 0.0,
-                        avgAclimb           = 0.0,
-                        avgEclimb           = 0.0,
                         avgFuelPerMatch     = 0.0,
                         notes               = emptyList()
                     )
@@ -288,8 +286,6 @@ class DataRepository(
             avgDefend = round1(avgNonZero { it.double("avg_defend") }),
             avgFuelPercent = round1(avg { it.double("fuel_percent") }),
             avgDriverSkill = round1(avg { it.double("driver_skill") }),
-            avgAclimb = round1(avg { it.double("aclimb_level") }),
-            avgEclimb = round1(avg { it.double("eclimb_level") }),
             avgFuelPerMatch = round1(if (fuelPerMatchVals.isEmpty()) 0.0 else fuelPerMatchVals.average()),
             notes = notes
         )

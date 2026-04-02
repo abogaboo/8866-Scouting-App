@@ -42,8 +42,6 @@ fun SummaryStage(
     groundIntake: Boolean,
     station: Boolean,
     driverSkill: Int,           // 1–5
-    aclimbLevel: Int,           // 0–3
-    eclimbLevel: Int,           // 0–3
     fuelPercent: Int,           // 0–100
     allianceAutoFuelScore: String,
     allianceTeleopFuelScore: String,
@@ -57,8 +55,6 @@ fun SummaryStage(
     onGroundIntakeChange: (Boolean) -> Unit,
     onStationChange: (Boolean) -> Unit,
     onDriverSkillChange: (Int) -> Unit,
-    onAclimbLevelChange: (Int) -> Unit,
-    onEclimbLevelChange: (Int) -> Unit,
     onFuelPercentChange: (Int) -> Unit,
     onAllianceAutoFuelScoreChange: (String) -> Unit,
     onAllianceTeleopFuelScoreChange: (String) -> Unit,
@@ -390,29 +386,6 @@ fun SummaryStage(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                SectionCard(
-                    title = "Auto Climb Level",
-                    icon = Icons.Filled.KeyboardArrowUp,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    ClimbSelector(
-                        selectedLevel = aclimbLevel,
-                        onLevelChange = onAclimbLevelChange,
-                        accentColor = Color(0xFF64B5F6)
-                    )
-                }
-
-                SectionCard(
-                    title = "Endgame Climb Level",
-                    icon = Icons.Filled.KeyboardArrowUp,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    ClimbSelector(
-                        selectedLevel = eclimbLevel,
-                        onLevelChange = onEclimbLevelChange,
-                        accentColor = GREEN
-                    )
-                }
 
                 SectionCard(
                     title = "Won Match?",

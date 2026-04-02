@@ -153,8 +153,6 @@ private fun MatchScoutingContent(agg: TeamAggregate) {
 
         SectionHeader("Climb & Driver")
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StatCard("Auto Climb Lvl", agg.avgAclimb.fmt(), modifier = Modifier.weight(1f))
-            StatCard("End Climb Lvl", agg.avgEclimb.fmt(), modifier = Modifier.weight(1f))
             StatCard("Driver Skill", agg.avgDriverSkill.fmt(), modifier = Modifier.weight(1f))
         }
 

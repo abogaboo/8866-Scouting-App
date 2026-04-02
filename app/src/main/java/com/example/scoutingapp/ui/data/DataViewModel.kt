@@ -41,7 +41,7 @@ data class TeamSelection(
  * Percentage fields (0.0–100.0): preloadPct, onFieldPct, wonAutoPct, wonMatchPct
  * Majority-vote booleans:        bump, trench, groundIntake, station
  * Numeric averages:              avgIntake, avgShoot, avgDefend, avgFuelPercent,
- *                                avgDriverSkill, avgAclimb, avgEclimb, avgFuelPerMatch
+ *                                avgDriverSkill, avgFuelPerMatch
  * List:                          notes (one entry per match, blank entries filtered out)
  * Count:                         matchesScoutedCount
  */
@@ -67,8 +67,6 @@ data class TeamAggregate(
     val avgDefend: Double,
     val avgFuelPercent: Double,
     val avgDriverSkill: Double,
-    val avgAclimb: Double,
-    val avgEclimb: Double,
 
     // Derived: estimated fuel scored per match
     // = (allianceFuelScore * fuelPercent / 100) averaged across matches
