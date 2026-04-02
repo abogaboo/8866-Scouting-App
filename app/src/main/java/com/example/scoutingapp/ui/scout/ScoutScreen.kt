@@ -11,9 +11,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.scoutingapp.data.scout.MatchStateStore
 import com.example.scoutingapp.data.supabase.SupabaseClientProvider
 import com.example.scoutingapp.ui.scout.components.AutoWinnerScreen
+import com.example.scoutingapp.ui.scout.components.CapabilitiesStage
+import com.example.scoutingapp.ui.scout.components.DebriefStage
 import com.example.scoutingapp.ui.scout.components.MainScoutingStage
 import com.example.scoutingapp.ui.scout.components.StartStage
-import com.example.scoutingapp.ui.scout.components.SummaryStage
 import kotlinx.coroutines.flow.first
 
 @Composable
@@ -75,8 +76,6 @@ fun ScoutScreen(
         }
 
         is ScoutStage.Auto -> {
-            // Auto gets its own composition — it is always followed by
-            // AutoWinnerScreen, not directly by Transition.
             MainScoutingStage(
                 teamNumber         = state.teamNumber,
                 matchId            = state.matchId,
@@ -101,10 +100,8 @@ fun ScoutScreen(
             )
         }
 
-        // Transition → Shift1 → Shift2 → Shift3 → Shift4 → Endgame all share
-        // the same composition node via key("main_scouting_stage"), so Compose
-        // never tears down MainScoutingStage between these stages and
-        // HoldTimerButton pointer input is never interrupted mid-press.
+        // Single composition node across Transition → Shift1–4 → Endgame
+        // prevents button release on stage change.
         is ScoutStage.Transition,
         is ScoutStage.Shift1,
         is ScoutStage.Shift2,
@@ -131,42 +128,50 @@ fun ScoutScreen(
                     remainingSec       = state.remainingSec,
                     showProceedButton  = state.stage is ScoutStage.Endgame,
                     onTimeUpdate       = { action, ms -> vm.addTime(action, ms) },
-                    onProceedToSummary = { vm.setStage(ScoutStage.Summary) }
+                    onProceedToSummary = { vm.setStage(ScoutStage.Capabilities) }
                 )
             }
         }
 
-        is ScoutStage.Summary -> {
-            SummaryStage(
+        is ScoutStage.Capabilities -> {
+            CapabilitiesStage(
+                teamNumber           = state.teamNumber,
+                matchId              = state.matchId,
+                positionLabel        = state.positionLabel,
+                bump                 = (state.data["bump"]          as? Boolean) ?: false,
+                trench               = (state.data["trench"]        as? Boolean) ?: false,
+                groundIntake         = (state.data["ground_intake"] as? Boolean) ?: false,
+                station              = (state.data["station"]       as? Boolean) ?: false,
+                driverSkill          = state.data["driver_skill"]   as? Int,
+                onBumpChange         = { vm.updateField("bump", it) },
+                onTrenchChange       = { vm.updateField("trench", it) },
+                onGroundIntakeChange = { vm.updateField("ground_intake", it) },
+                onStationChange      = { vm.updateField("station", it) },
+                onDriverSkillChange  = { vm.updateField("driver_skill", it) },
+                onNext               = { vm.setStage(ScoutStage.Debrief) }
+            )
+        }
+
+        is ScoutStage.Debrief -> {
+            DebriefStage(
                 teamNumber                      = state.teamNumber,
                 matchId                         = state.matchId,
                 positionLabel                   = state.positionLabel,
-                bump                            = (state.data["bump"] as? Boolean) ?: false,
-                trench                          = (state.data["trench"] as? Boolean) ?: false,
-                groundIntake                    = (state.data["ground_intake"] as? Boolean) ?: false,
-                station                         = (state.data["station"] as? Boolean) ?: false,
-                driverSkill                     = (state.data["driver_skill"] as? Int) ?: 3,
-                aclimbLevel                     = (state.data["aclimb_level"] as? Int) ?: 0,
-                eclimbLevel                     = (state.data["eclimb_level"] as? Int) ?: 0,
-                fuelPercent                     = (state.data["fuel_percent"] as? Int) ?: 0,
-                allianceAutoFuelScore           = (state.data["alliance_auto_fuel_score"] as? String) ?: "",
+                allianceAutoFuelScore           = (state.data["alliance_auto_fuel_score"]   as? String) ?: "",
                 allianceTeleopFuelScore         = (state.data["alliance_teleop_fuel_score"] as? String) ?: "",
+                fuelPercent                     = (state.data["fuel_percent"] as? Int) ?: 0,
+                fuelPercentTouched              = state.fuelPercentTouched,
                 wonMatch                        = state.data["won_match"] as? Boolean,
                 notes                           = (state.data["notes"] as? String) ?: "",
                 isSubmitting                    = state.isSubmitting,
                 canSubmit                       = state.canSubmit,
-                onBumpChange                    = { vm.updateField("bump", it) },
-                onTrenchChange                  = { vm.updateField("trench", it) },
-                onGroundIntakeChange            = { vm.updateField("ground_intake", it) },
-                onStationChange                 = { vm.updateField("station", it) },
-                onDriverSkillChange             = { vm.updateField("driver_skill", it) },
-                onAclimbLevelChange             = { vm.updateField("aclimb_level", it) },
-                onEclimbLevelChange             = { vm.updateField("eclimb_level", it) },
-                onFuelPercentChange             = { vm.updateField("fuel_percent", it) },
                 onAllianceAutoFuelScoreChange   = { vm.updateField("alliance_auto_fuel_score", it) },
                 onAllianceTeleopFuelScoreChange = { vm.updateField("alliance_teleop_fuel_score", it) },
+                onFuelPercentChange             = { vm.updateField("fuel_percent", it) },
+                onFuelPercentTouched            = { vm.setFuelPercentTouched() },
                 onWonMatchChange                = { vm.updateField("won_match", it) },
                 onNotesChange                   = { vm.updateField("notes", it) },
+                onBack                          = { vm.setStage(ScoutStage.Capabilities) },
                 onSubmit                        = { vm.submitData(onSuccess = onFinish) }
             )
         }
