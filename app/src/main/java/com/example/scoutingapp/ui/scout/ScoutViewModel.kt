@@ -51,11 +51,13 @@ data class ScoutUiState(
 ) {
     val remainingSec: Int get() = max(0, totalDurationSec - elapsedSec)
 
+    // make these fields required:
     val canSubmit: Boolean get() {
         val wonMatchFilled   = data["won_match"] as? Boolean != null
         val autoFuelFilled   = (data["alliance_auto_fuel_score"] as? String).orEmpty().isNotBlank()
         val teleopFuelFilled = (data["alliance_teleop_fuel_score"] as? String).orEmpty().isNotBlank()
-        return wonMatchFilled && autoFuelFilled && teleopFuelFilled
+        val notesFilled = (data["notes"] as? String).orEmpty().isNotBlank()
+        return wonMatchFilled && autoFuelFilled && teleopFuelFilled && notesFilled
     }
 }
 

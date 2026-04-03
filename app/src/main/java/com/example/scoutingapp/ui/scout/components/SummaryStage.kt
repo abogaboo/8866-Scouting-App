@@ -191,9 +191,11 @@ fun SummaryStage(
                     icon = null,
                     modifier = Modifier.fillMaxWidth()
                 ) {
+                    val notesMissing = notes.isBlank() && !canSubmit
                     OutlinedTextField(
                         value = notes,
                         onValueChange = onNotesChange,
+                        isError = notesMissing,
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 120.dp),
@@ -213,6 +215,15 @@ fun SummaryStage(
                             unfocusedBorderColor = Color(0xFF666666)
                         ),
                         maxLines = 8
+                    )
+                }
+
+                if (wonMatch == null && !canSubmit) {
+                    Text(
+                        text = "Required before submitting",
+                        color = Color(0xFFFF5252),
+                        fontSize = 11.sp,
+                        modifier = Modifier.padding(top = 4.dp)
                     )
                 }
             }
