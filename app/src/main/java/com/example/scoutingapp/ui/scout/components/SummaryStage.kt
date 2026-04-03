@@ -187,7 +187,7 @@ fun SummaryStage(
                 }
 
                 SectionCard(
-                    title = "Notes",
+                    title = "Auto & Other Notes",
                     icon = null,
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -201,7 +201,7 @@ fun SummaryStage(
                             .heightIn(min = 120.dp),
                         placeholder = {
                             Text(
-                                "Put any observations. Keep it informative.",
+                                "What did the robot do in auto? Also, put general observations.",
                                 color = TEXT_DIM,
                                 fontSize = 13.sp
                             )
