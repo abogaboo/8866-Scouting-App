@@ -296,7 +296,13 @@ fun SummaryStage(
                         )
                     }
                 }
+            }
 
+            // ── RIGHT COLUMN: Won Match + Submit ───────────────
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 SectionCard(
                     title = "Alliance Fuel Score",
                     icon = null,
@@ -379,13 +385,6 @@ fun SummaryStage(
                         )
                     }
                 }
-            }
-
-            // ── RIGHT COLUMN: Climbing + Won Match + Submit ───────────────
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
 
                 SectionCard(
                     title = "Won Match?",
