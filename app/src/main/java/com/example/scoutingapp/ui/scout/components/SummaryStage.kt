@@ -298,7 +298,7 @@ fun SummaryStage(
                 }
             }
 
-            // ── RIGHT COLUMN: Won Match + Submit ───────────────
+            // ── RIGHT COLUMN: Fuel score + Won Match + Submit ───────────────
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
